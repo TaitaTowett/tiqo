@@ -1,795 +1,210 @@
-const STORAGE_KEY = "tiqo.events.v1";
-const discoverView = document.getElementById("discover-view");
-const dashboardView = document.getElementById("dashboard-view");
-const createView = document.getElementById("create-view");
-const guestView = document.getElementById("guest-view");
-const toast = document.getElementById("toast");
-const signupForm = document.getElementById("signup-form");
-const eventForm = document.getElementById("event-form");
+const KEY = "tiqo.venue-preview.v1";
+const seed = {
+  events: [
+    { id: "evt_001", name: "Friday Night Live", venue: "Nairobi Social Club", date: "2026-12-12", time: "20:00", price: 1500, capacity: 200, icon: "♫" },
+    { id: "evt_002", name: "Sunday Rooftop Brunch", venue: "Nairobi Social Club", date: "2026-12-20", time: "11:00", price: 2500, capacity: 120, icon: "☼" },
+    { id: "evt_003", name: "New Year's Eve: After Hours", venue: "Nairobi Social Club", date: "2026-12-31", time: "21:00", price: 4000, capacity: 80, icon: "✳" }
+  ],
+  transactions: [
+    { id: "TQ-84291", client: "Amina Kilonzo", phone: "+254 712 345 678", initials: "AK", eventId: "evt_001", amount: 42000, quantity: 85, channel: "Online", method: "M-Pesa", date: "2026-12-10T11:42:00+03:00", status: "Completed" },
+    { id: "TQ-84290", client: "James Mwangi", phone: "+254 722 456 789", initials: "JM", eventId: "evt_001", amount: 32500, quantity: 66, channel: "POS", method: "Card", date: "2026-12-10T11:15:00+03:00", status: "Completed" },
+    { id: "TQ-84287", client: "Miriam Otieno", phone: "+254 733 567 890", initials: "MO", eventId: "evt_002", amount: 28000, quantity: 52, channel: "Online", method: "M-Pesa", date: "2026-12-10T10:48:00+03:00", status: "Completed" },
+    { id: "TQ-84283", client: "Brian Wanjala", phone: "+254 701 234 567", initials: "BW", eventId: "evt_002", amount: 18000, quantity: 34, channel: "POS", method: "M-Pesa", date: "2026-12-10T09:54:00+03:00", status: "Completed" },
+    { id: "TQ-84279", client: "Zawadi Njeri", phone: "+254 711 222 333", initials: "ZN", eventId: "evt_003", amount: 15000, quantity: 28, channel: "Online", method: "M-Pesa", date: "2026-12-10T09:17:00+03:00", status: "Completed" },
+    { id: "TQ-84277", client: "Peter Kamau", phone: "+254 722 111 000", initials: "PK", eventId: "evt_001", amount: 13000, quantity: 21, channel: "POS", method: "Cash", date: "2026-12-10T08:33:00+03:00", status: "Completed" }
+  ],
+  pos: [
+    { id: "pos_1", name: "Main bar till", provider: "ClubTill", initials: "CT", status: "Connected", description: "Door and bar counter · Last sync 4 min ago", contact: "" },
+    { id: "pos_2", name: "Second floor terminal", provider: "Setup request", initials: "+", status: "Setup needed", description: "Connect a second point of sale", contact: "" }
+  ]
+};
+let data = readStore();
+let activeTransactionFilter = "all";
 let toastTimer;
-let currentGuestEvent = null;
-let ticketQuantity = 1;
-let organizerProfile = null;
-let pendingOrganizer = null;
-let selectedCoverDataUrl = "";
-let activePaymentRequestId = null;
-let paymentCompleted = false;
-let slideshowTimer;
-let slideshowPaused = false;
-const payButton = document.getElementById("pay-button");
-const paymentStatus = document.getElementById("payment-status");
-const originalPayButtonHtml = payButton.innerHTML;
-const eventDateInput = document.getElementById("event-date");
-const coverInput = document.getElementById("event-cover");
-const coverPreviewWrap = document.getElementById("cover-preview-wrap");
-const coverPreview = document.getElementById("cover-preview");
 
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("visible");
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 4200);
-}
-
-function formatKes(amount) {
-  return `KES ${new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(amount)}`;
-}
-
-function dateTimeToIso(value) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}:00+03:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-function formatNairobiDate(value) {
-  if (typeof value !== "string") return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-KE", {
-    timeZone: "Africa/Nairobi",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  }).format(date);
-}
-
-function setEventDateMinimum() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Nairobi",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  eventDateInput.min = `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
-}
-
-function optimizeCoverPhoto(file) {
-  return new Promise((resolve, reject) => {
-    if (!file || !["image/jpeg", "image/png"].includes(file.type)) {
-      reject(new Error("Choose a JPG or PNG image."));
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      reject(new Error("That image is larger than 8 MB. Choose a smaller JPG or PNG."));
-      return;
-    }
-
-    const imageUrl = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(imageUrl);
-      if (!image.naturalWidth || !image.naturalHeight) {
-        reject(new Error("We couldn't read that image. Choose a different JPG or PNG."));
-        return;
-      }
-
-      const scale = Math.min(1, 1400 / image.naturalWidth, 1000 / image.naturalHeight);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.naturalWidth * scale);
-      canvas.height = Math.round(image.naturalHeight * scale);
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("This browser can't optimize the selected image."));
-        return;
-      }
-      context.fillStyle = "#241710";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      let optimized = "";
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        optimized = canvas.toDataURL("image/jpeg", 0.82 - attempt * 0.1);
-        if (optimized.length <= 700000) break;
-        const reducedWidth = Math.max(1, Math.round(canvas.width * 0.75));
-        const reducedHeight = Math.max(1, Math.round(canvas.height * 0.75));
-        const reducedCanvas = document.createElement("canvas");
-        reducedCanvas.width = reducedWidth;
-        reducedCanvas.height = reducedHeight;
-        const reducedContext = reducedCanvas.getContext("2d");
-        if (!reducedContext) break;
-        reducedContext.drawImage(canvas, 0, 0, reducedWidth, reducedHeight);
-        canvas.width = reducedWidth;
-        canvas.height = reducedHeight;
-        const resizedContext = canvas.getContext("2d");
-        if (!resizedContext) break;
-        resizedContext.drawImage(reducedCanvas, 0, 0);
-      }
-      if (optimized.length > 700000) {
-        reject(new Error("We couldn't reduce the image enough. Try a smaller cover photo."));
-        return;
-      }
-      resolve(optimized);
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(imageUrl);
-      reject(new Error("We couldn't read that image. Choose a different JPG or PNG."));
-    };
-    image.src = imageUrl;
-  });
-}
-
-function normalizeKenyanPhone(phone) {
-  const compact = phone.replace(/[\s()-]/g, "");
-  if (/^0[17]\d{8}$/.test(compact)) return `254${compact.slice(1)}`;
-  if (/^\+?254[17]\d{8}$/.test(compact)) return compact.replace(/^\+/, "");
-  return null;
-}
-
-function setPaymentStatus(message, state = "pending") {
-  paymentStatus.textContent = message;
-  paymentStatus.dataset.state = state;
-}
-
-function wait(milliseconds) {
-  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-}
-
-async function readApiResponse(response) {
+function readStore() {
   try {
-    const result = await response.json();
-    if (!result || typeof result !== "object") throw new Error("Invalid payment response.");
-    return result;
-  } catch (error) {
-    throw new Error("The service response was not valid JSON. Confirm the Netlify Functions deployment.");
-  }
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Array.isArray(saved.events) && Array.isArray(saved.transactions) && Array.isArray(saved.pos)) return saved;
+  } catch {}
+  return structuredClone(seed);
 }
-
-async function requestOrganizerCode() {
-  const fullName = document.getElementById("organizer-name").value.trim().replace(/\s+/g, " ");
-  const phone = normalizeKenyanPhone(document.getElementById("organizer-phone").value.trim());
-  if (fullName.split(" ").filter(Boolean).length < 2) {
-    showToast("Please enter your full name, including at least your first and last name.");
-    return;
-  }
-  if (!phone) {
-    showToast("Enter a valid Kenyan mobile number, such as 0712345678 or +254712345678.");
-    return;
-  }
-  if (window.location.protocol !== "https:") {
-    showToast("Phone verification needs the public HTTPS TIQO website.");
-    return;
-  }
-
-  const button = document.getElementById("send-code-button");
-  const resendButton = document.getElementById("resend-code-button");
-  button.disabled = true;
-  resendButton.disabled = true;
-  button.textContent = "Sending SMS code…";
-  try {
-    const response = await fetch("/.netlify/functions/otp-send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: `+${phone}` })
-    });
-    const result = await readApiResponse(response);
-    if (!response.ok) throw new Error(result.error || "We couldn't send a verification code.");
-    pendingOrganizer = { fullName, phone };
-    document.getElementById("organizer-phone").readOnly = true;
-    document.getElementById("otp-entry").classList.remove("hidden");
-    document.getElementById("organizer-code").focus();
-    showToast("Verification code sent by SMS. Check your phone.");
-  } catch (error) {
-    showToast(error.message || "We couldn't send a verification code.");
-  } finally {
-    button.disabled = false;
-    resendButton.disabled = false;
-    button.innerHTML = 'Send verification code <span aria-hidden="true">→</span>';
-  }
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch { toast("Could not save this preview in the browser. Check available storage."); }
 }
-
-async function verifyOrganizerCode() {
-  if (!pendingOrganizer) {
-    showToast("Request a new verification code first.");
-    return;
-  }
-  const codeInput = document.getElementById("organizer-code");
-  const code = codeInput.value.trim();
-  if (!/^\d{6}$/.test(code)) {
-    showToast("Enter the 6-digit code sent to your phone.");
-    codeInput.focus();
-    return;
-  }
-
-  const button = document.getElementById("verify-code-button");
-  button.disabled = true;
-  button.textContent = "Verifying…";
-  try {
-    const response = await fetch("/.netlify/functions/otp-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: `+${pendingOrganizer.phone}`, code })
-    });
-    const result = await readApiResponse(response);
-    if (!response.ok) throw new Error(result.error || "We couldn't verify that code.");
-    saveProfile({ fullName: pendingOrganizer.fullName, phone: `+${pendingOrganizer.phone}` });
-    signupForm.classList.add("hidden");
-    eventForm.classList.remove("hidden");
-    document.getElementById("organizer-greeting").textContent = `Creating as ${pendingOrganizer.fullName}`;
-    showToast("Phone number verified. Add your event details.");
-    pendingOrganizer = null;
-  } catch (error) {
-    showToast(error.message || "We couldn't verify that code.");
-  } finally {
-    button.disabled = false;
-    button.innerHTML = 'Verify &amp; continue <span aria-hidden="true">→</span>';
-  }
+function money(value) { return "KES " + new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(value); }
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
-
-async function checkSandboxPayment(requestId) {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    if (attempt > 0) await wait(4000);
-    setPaymentStatus("Waiting for the Daraja sandbox payment result…");
-
-    const url = new URL("/.netlify/functions/stk-status", window.location.origin);
-    url.searchParams.set("requestId", requestId);
-    const response = await fetch(url);
-    if (response.status === 404) activePaymentRequestId = null;
-    const result = await readApiResponse(response);
-    if (!response.ok) {
-      if (response.status === 404) activePaymentRequestId = null;
-      throw new Error(result.error || "Could not check the sandbox payment status.");
-    }
-
-    if (result.status === "succeeded") {
-      activePaymentRequestId = null;
-      paymentCompleted = true;
-      setPaymentStatus("Sandbox payment confirmed. No real money was charged; ticket issuing and organizer totals are not connected yet.", "success");
-      return;
-    }
-    if (result.status === "failed") {
-      activePaymentRequestId = null;
-      setPaymentStatus(result.message || "The sandbox payment was not completed. You can try again.", "error");
-      return;
-    }
-    if (result.status === "unknown") {
-      setPaymentStatus(result.message || "The sandbox result is uncertain. Do not start another payment yet.", "error");
-      return;
-    }
-  }
-
-  setPaymentStatus("The request is still pending. You can check again without starting another payment.");
+function getEvent(id) { return data.events.find(event => event.id === id); }
+function eventSales(id) { return data.transactions.filter(tx => tx.eventId === id && tx.status === "Completed").reduce((sum, tx) => sum + tx.amount, 0); }
+function eventTickets(id) { return data.transactions.filter(tx => tx.eventId === id && tx.status === "Completed").reduce((sum, tx) => sum + tx.quantity, 0); }
+function dateLabel(value, options = { day: "numeric", month: "short" }) {
+  return new Intl.DateTimeFormat("en-KE", options).format(new Date(value + (value.length === 10 ? "T12:00:00" : "")));
 }
-
-async function submitSandboxPayment() {
-  if (paymentCompleted) return;
-
-  if (activePaymentRequestId) {
-    payButton.disabled = true;
-    payButton.textContent = "Checking status…";
-    try {
-      await checkSandboxPayment(activePaymentRequestId);
-    } catch (error) {
-      setPaymentStatus(error.message, "error");
-    } finally {
-      payButton.disabled = paymentCompleted;
-      payButton.textContent = paymentCompleted ? "Sandbox payment confirmed" : activePaymentRequestId ? "Check payment status" : "Pay with M-Pesa";
-    }
-    return;
-  }
-
-  const phone = normalizeKenyanPhone(document.getElementById("buyer-phone").value.trim());
-  if (!phone) {
-    setPaymentStatus("Enter a valid Kenyan M-Pesa number, such as 0712345678.", "error");
-    document.getElementById("buyer-phone").focus();
-    return;
-  }
-  if (window.location.protocol !== "https:") {
-    setPaymentStatus("Sandbox checkout requires the public HTTPS TIQO site.", "error");
-    return;
-  }
-
-  const amount = currentGuestEvent.price * ticketQuantity;
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
-    setPaymentStatus("This sandbox checkout amount is outside the allowed range.", "error");
-    return;
-  }
-
-  payButton.disabled = true;
-  payButton.textContent = "Sending sandbox request…";
-  setPaymentStatus("Contacting the Daraja sandbox. No real money is charged.");
-  const requestId = window.crypto.randomUUID();
-  activePaymentRequestId = requestId;
-
-  try {
-    const response = await fetch("/.netlify/functions/stk-push", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requestId,
-        phone,
-        amount,
-        eventName: currentGuestEvent.name,
-        quantity: ticketQuantity
-      })
-    });
-    const result = await readApiResponse(response);
-    if (!response.ok) throw new Error(result.error || "Could not start sandbox checkout.");
-
-    setPaymentStatus("Sandbox request accepted. Complete the test payment, then wait for Daraja confirmation.");
-    await checkSandboxPayment(requestId);
-  } catch (error) {
-    setPaymentStatus(error.message || "Could not reach the Daraja sandbox.", "error");
-  } finally {
-    payButton.disabled = paymentCompleted;
-    payButton.textContent = paymentCompleted ? "Sandbox payment confirmed" : activePaymentRequestId ? "Check payment status" : "Pay with M-Pesa";
-  }
+function initials(name) { return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase(); }
+function toast(message) {
+  const node = document.getElementById("toast");
+  node.textContent = message;
+  node.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("visible"), 3800);
 }
-
-function readEvents() {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(stored)) throw new Error("Saved event data is not a list.");
-    return stored.filter((event) =>
-      event &&
-      typeof event.id === "string" &&
-      typeof event.name === "string" &&
-      Number.isSafeInteger(event.price) &&
-      event.price > 0
-    );
-  } catch (error) {
-    showToast("We couldn't read saved events in this browser. You can still create an event; try clearing this site's saved data if the issue continues.");
-    return [];
-  }
-}
-
-function saveEvents(events) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
-    return true;
-  } catch (error) {
-    showToast("This browser couldn't save your event. Check available storage and try again.");
-    return false;
-  }
-}
-
-function readProfile() {
-  return organizerProfile;
-}
-
-function saveProfile(profile) {
-  organizerProfile = profile;
-  return true;
-}
-
-function buildGuestUrl(event) {
-  const url = new URL(window.location.href);
-  url.search = "";
-  url.searchParams.set("name", event.name);
-  url.searchParams.set("price", String(event.price));
-  if (event.id) url.searchParams.set("id", event.id);
-  if (event.dateTime) url.searchParams.set("dateTime", event.dateTime);
-  url.hash = "";
-  return url.toString();
-}
-
-function showView(viewName) {
-  discoverView.classList.toggle("hidden", viewName !== "discover");
-  dashboardView.classList.toggle("hidden", viewName !== "dashboard");
-  createView.classList.toggle("hidden", viewName !== "create");
-  guestView.classList.toggle("hidden", viewName !== "guest");
-  document.getElementById("discover-nav").classList.toggle("active", viewName === "discover");
-  document.getElementById("dashboard-nav").classList.toggle("active", viewName === "dashboard");
-  document.getElementById("create-nav").classList.toggle("active", viewName === "create");
+function setView(name) {
+  document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "view-" + name));
+  document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  const titles = { overview: "Overview", events: "Events", transactions: "Transactions", clients: "Clients", pos: "POS connections" };
+  document.getElementById("breadcrumb-current").textContent = titles[name] || "Overview";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
-
-function renderDiscoverEvents(searchTerm = "") {
-  const events = readEvents();
-  const query = searchTerm.trim().toLocaleLowerCase();
-  const matches = events.filter((event) => event.name.toLocaleLowerCase().includes(query));
-  const list = document.getElementById("discover-events");
-  const emptyState = document.getElementById("discover-empty");
-  window.clearInterval(slideshowTimer);
-  list.replaceChildren();
-  emptyState.classList.toggle("hidden", matches.length > 0);
-
-  if (query && matches.length === 0) {
-    document.getElementById("discover-empty-title").textContent = "No matches this time.";
-    document.getElementById("discover-empty-copy").textContent = "Try another event name, or come back when a new moment is listed.";
-    document.getElementById("discover-create-button").classList.add("hidden");
-    return;
-  }
-
-  document.getElementById("discover-empty-title").textContent = "The next big thing could be yours.";
-  document.getElementById("discover-empty-copy").textContent = "No events to show just yet. Start one and invite your people.";
-  document.getElementById("discover-create-button").classList.remove("hidden");
-
-  for (const event of matches) {
-    const card = document.createElement("article");
-    card.className = "discover-card glass-panel";
-    const art = document.createElement("div");
-    art.className = "discover-card-art";
-    if (event.coverImage) {
-      const image = document.createElement("img");
-      image.src = event.coverImage;
-      image.alt = "";
-      image.loading = "lazy";
-      art.append(image);
-    } else {
-      art.setAttribute("aria-hidden", "true");
-      art.textContent = "✳";
-    }
-    const body = document.createElement("div");
-    body.className = "discover-card-body";
-    const label = document.createElement("span");
-    label.className = "discover-card-label";
-    label.textContent = "EVENT · KENYA";
-    const name = document.createElement("h3");
-    name.textContent = event.name;
-    const price = document.createElement("p");
-    price.textContent = `${formatKes(event.price)} per ticket`;
-    const date = document.createElement("p");
-    date.className = "discover-card-date";
-    date.textContent = formatNairobiDate(event.dateTime) || "Date to be announced";
-    const action = document.createElement("button");
-    action.className = "button button-dark";
-    action.type = "button";
-    action.textContent = "View event";
-    action.addEventListener("click", () => {
-      window.history.pushState({}, "", buildGuestUrl(event));
-      loadGuestView(new URLSearchParams(window.location.search));
-    });
-    body.append(label, name, date, price, action);
-    card.append(art, body);
-    list.append(card);
-  }
-
-  startSlideshow();
+function renderOverview() {
+  const gross = data.transactions.filter(tx => tx.status === "Completed").reduce((sum, tx) => sum + tx.amount, 0);
+  const count = data.transactions.filter(tx => tx.status === "Completed").reduce((sum, tx) => sum + tx.quantity, 0);
+  const people = new Set(data.transactions.map(tx => tx.phone));
+  document.getElementById("metric-gross").textContent = money(gross);
+  document.getElementById("metric-tickets").textContent = count.toLocaleString("en-KE");
+  document.getElementById("metric-clients").textContent = people.size.toLocaleString("en-KE");
+  document.getElementById("metric-pos").innerHTML = escapeHtml(String(data.pos.filter(pos => pos.status === "Connected").length)) + " <em>of " + escapeHtml(String(Math.max(data.pos.length, 2))) + "</em>";
+  document.getElementById("metric-pos").nextElementSibling.innerHTML = '<span class="connection-status">● ' + data.pos.filter(pos => pos.status === "Connected").length + ' active</span> · ' + data.pos.filter(pos => pos.status !== "Connected").length + ' setup needed';
+  document.getElementById("nav-event-count").textContent = String(data.events.length);
+  const events = [...data.events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  document.getElementById("overview-event-list").innerHTML = events.map(event => {
+    const date = new Date(event.date + "T12:00:00");
+    return '<article class="compact-event"><span class="event-datebox"><small>' + date.toLocaleDateString("en-KE", { month: "short" }).toUpperCase() + '</small><b>' + date.getDate() + '</b></span><span class="compact-event-info"><strong>' + escapeHtml(event.name) + '</strong><small>' + escapeHtml(event.venue) + ' · ' + escapeHtml(event.time) + '</small></span><span class="event-sales"><strong>' + money(eventSales(event.id)) + '</strong><small>' + eventTickets(event.id) + ' tickets sold</small></span></article>';
+  }).join("") || '<p class="empty-copy">Create your first event to start your line-up.</p>';
+  document.getElementById("overview-transaction-list").innerHTML = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).map(tx => {
+    const event = getEvent(tx.eventId);
+    return '<article class="activity-row"><span class="activity-avatar">' + escapeHtml(tx.initials || initials(tx.client)) + '</span><span class="activity-info"><strong>' + escapeHtml(tx.client) + '</strong><small>' + escapeHtml(event?.name || "Event") + ' · ' + escapeHtml(tx.channel) + '</small></span><span class="activity-amount">' + money(tx.amount) + '<small>Completed</small></span></article>';
+  }).join("");
 }
-
-function scrollEvents(direction) {
-  const list = document.getElementById("discover-events");
-  const cards = list.querySelectorAll(".discover-card");
-  if (cards.length < 2) return;
-  const gap = Number.parseFloat(window.getComputedStyle(list).columnGap) || 0;
-  const step = cards[0].getBoundingClientRect().width + gap;
-  const visibleCount = Math.max(1, Math.floor((list.clientWidth + gap) / step));
-  const maxStartIndex = Math.max(0, cards.length - visibleCount);
-  const currentIndex = Math.min(maxStartIndex, Math.max(0, Math.round(list.scrollLeft / step)));
-  const targetIndex = (currentIndex + direction + maxStartIndex + 1) % (maxStartIndex + 1);
-  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  list.scrollTo({ left: targetIndex * step, behavior });
-}
-
-function startSlideshow() {
-  window.clearInterval(slideshowTimer);
-  const cards = document.querySelectorAll("#discover-events .discover-card");
-  if (slideshowPaused || cards.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  slideshowTimer = window.setInterval(() => scrollEvents(1), 5500);
-}
-
 function renderEvents() {
-  const events = readEvents();
-  const list = document.getElementById("events-list");
-  const emptyState = document.getElementById("empty-state");
-  list.replaceChildren();
-  emptyState.classList.toggle("hidden", events.length > 0);
-  document.getElementById("active-events").textContent = String(events.length);
-
-  for (const event of events) {
-    const card = document.createElement("article");
-    card.className = "event-card";
-
-    const icon = document.createElement("div");
-    icon.className = "event-icon";
-    if (event.coverImage) {
-      const image = document.createElement("img");
-      image.src = event.coverImage;
-      image.alt = "";
-      image.loading = "lazy";
-      icon.append(image);
-    } else {
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = "✳";
-    }
-
-    const meta = document.createElement("div");
-    meta.className = "event-meta";
-    const name = document.createElement("h3");
-    name.textContent = event.name;
-    const price = document.createElement("p");
-    const dateText = formatNairobiDate(event.dateTime);
-    price.textContent = dateText ? `${formatKes(event.price)} per ticket · ${dateText}` : `${formatKes(event.price)} per ticket`;
-    meta.append(name, price);
-
-    const count = document.createElement("div");
-    count.className = "event-stat";
-    const countLabel = document.createElement("span");
-    countLabel.textContent = "TICKETS SOLD";
-    const countValue = document.createElement("strong");
-    countValue.textContent = "0";
-    count.append(countLabel, countValue);
-
-    const collection = document.createElement("div");
-    collection.className = "event-stat";
-    const collectionLabel = document.createElement("span");
-    collectionLabel.textContent = "COLLECTED";
-    const collectionValue = document.createElement("strong");
-    collectionValue.textContent = formatKes(0);
-    collection.append(collectionLabel, collectionValue);
-
-    const actions = document.createElement("div");
-    actions.className = "event-actions";
-    const copyButton = document.createElement("button");
-    copyButton.className = "small-button";
-    copyButton.type = "button";
-    copyButton.textContent = "Copy link";
-    copyButton.addEventListener("click", () => copyEventLink(event));
-    const previewButton = document.createElement("button");
-    previewButton.className = "small-button";
-    previewButton.type = "button";
-    previewButton.textContent = "Preview";
-    previewButton.addEventListener("click", () => {
-      window.history.pushState({}, "", buildGuestUrl(event));
-      loadGuestView(new URLSearchParams(window.location.search));
-    });
-    actions.append(copyButton, previewButton);
-    card.append(icon, meta, count, collection, actions);
-    list.append(card);
-  }
+  const query = document.getElementById("event-filter").value.trim().toLowerCase();
+  const events = [...data.events].filter(event => (event.name + event.venue).toLowerCase().includes(query)).sort((a,b) => a.date.localeCompare(b.date));
+  document.getElementById("event-total").textContent = String(data.events.length);
+  document.getElementById("events-table").innerHTML = events.map(event => {
+    const sold = eventTickets(event.id);
+    return '<tr><td><span class="event-cell"><span class="event-thumb">' + escapeHtml(event.icon || "✳") + '</span>' + escapeHtml(event.name) + '</span></td><td>' + escapeHtml(dateLabel(event.date, { day: "numeric", month: "short", year: "numeric" })) + ' · ' + escapeHtml(event.time) + '</td><td><span class="status-tag">On sale</span></td><td>' + sold + ' / ' + Number(event.capacity).toLocaleString("en-KE") + '</td><td>' + money(eventSales(event.id)) + '</td><td><button class="row-link" data-copy-event="' + escapeHtml(event.id) + '">Copy link</button></td></tr>';
+  }).join("") || '<tr><td colspan="6" class="muted-cell">No matching events.</td></tr>';
 }
-
-async function copyEventLink(event) {
-  const link = buildGuestUrl(event);
-  if (new URL(link).protocol === "file:") {
-    showToast("This is a local file link and won't open on your phone. Host TIQO on an HTTPS website first.");
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(link);
-    showToast("Event link copied. Sandbox payments only; no real money is charged.");
-  } catch (error) {
-    showToast(`Copy wasn't available. You can copy this link from the address bar: ${link}`);
-  }
+function renderTransactions() {
+  const query = document.getElementById("transaction-search").value.trim().toLowerCase();
+  const all = [...data.transactions].sort((a,b) => b.date.localeCompare(a.date));
+  const rows = all.filter(tx => {
+    const event = getEvent(tx.eventId);
+    const matchesFilter = activeTransactionFilter === "all" || tx.channel.toLowerCase() === activeTransactionFilter;
+    return matchesFilter && (tx.id + tx.client + tx.phone + (event?.name || "")).toLowerCase().includes(query);
+  });
+  const online = all.filter(tx => tx.channel === "Online").reduce((sum, tx) => sum + tx.amount, 0);
+  const pos = all.filter(tx => tx.channel === "POS").reduce((sum, tx) => sum + tx.amount, 0);
+  document.getElementById("transaction-volume").textContent = money(online + pos);
+  document.getElementById("transaction-total").textContent = String(all.length);
+  document.getElementById("pos-volume").textContent = money(pos);
+  document.querySelector("#view-transactions .summary-strip > div:nth-child(3) strong").textContent = money(online);
+  document.getElementById("all-transactions-count").textContent = String(all.length);
+  document.getElementById("transactions-table").innerHTML = rows.map(tx => {
+    const event = getEvent(tx.eventId);
+    return '<tr><td><strong>' + escapeHtml(tx.id) + '</strong></td><td><span class="client-cell"><i>' + escapeHtml(tx.initials || initials(tx.client)) + '</i>' + escapeHtml(tx.client) + '</span><small class="phone-cell">' + escapeHtml(tx.phone) + '</small></td><td>' + escapeHtml(event?.name || "Event") + '</td><td><span class="channel-tag ' + (tx.channel === "POS" ? "pos" : "") + '">' + escapeHtml(tx.channel) + ' · ' + escapeHtml(tx.method) + '</span></td><td>' + escapeHtml(new Date(tx.date).toLocaleDateString("en-KE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + '</td><td><strong>' + money(tx.amount) + '</strong></td><td><span class="status-tag">Completed</span></td></tr>';
+  }).join("") || '<tr><td colspan="7" class="muted-cell">No matching transactions.</td></tr>';
 }
-
-function loadGuestView(params) {
-  const name = params.get("name");
-  const price = Number(params.get("price"));
-  if (!name || !Number.isSafeInteger(price) || price < 1 || price > 10000000) {
-    window.history.replaceState({}, "", window.location.pathname);
-    showView("dashboard");
-    renderEvents();
-    return false;
-  }
-  const eventId = params.get("id");
-  const localEvent = eventId ? readEvents().find((event) => event.id === eventId) : null;
-  const dateTime = params.get("dateTime") || localEvent?.dateTime || "";
-  const coverImage = localEvent?.coverImage || "";
-  currentGuestEvent = { id: eventId || "", name, price, dateTime, coverImage };
-  ticketQuantity = 1;
-  document.getElementById("guest-event-name").textContent = name;
-  document.getElementById("guest-unit-price").textContent = `${formatKes(price)} per ticket`;
-  const cover = document.getElementById("guest-cover");
-  cover.classList.toggle("hidden", !coverImage);
-  if (coverImage) {
-    cover.src = coverImage;
-    cover.alt = `${name} event cover`;
-  } else {
-    cover.removeAttribute("src");
-    cover.alt = "";
-  }
-  const date = formatNairobiDate(dateTime);
-  document.getElementById("guest-event-date").classList.toggle("hidden", !date);
-  document.getElementById("guest-date-text").textContent = date ? `${date} · East Africa Time` : "";
-  updateGuestTotal();
-  showView("guest");
-  return true;
+function buildClients() {
+  const map = new Map();
+  data.transactions.forEach(tx => {
+    const key = tx.phone;
+    const current = map.get(key) || { name: tx.client, phone: tx.phone, visits: 0, spend: 0, first: tx.date, last: tx.date };
+    current.visits += 1;
+    current.spend += tx.amount;
+    if (tx.date < current.first) current.first = tx.date;
+    if (tx.date > current.last) current.last = tx.date;
+    map.set(key, current);
+  });
+  return [...map.values()].sort((a,b) => b.spend - a.spend);
 }
-
-function updateGuestTotal() {
-  document.getElementById("quantity-value").textContent = String(ticketQuantity);
-  document.getElementById("guest-total").textContent = formatKes(currentGuestEvent.price * ticketQuantity);
+function renderClients() {
+  const query = document.getElementById("client-search").value.trim().toLowerCase();
+  const clients = buildClients();
+  document.getElementById("client-total").textContent = String(clients.length);
+  document.getElementById("transactions-table").dataset.clientCount = String(clients.length);
+  const matching = clients.filter(client => (client.name + client.phone).toLowerCase().includes(query));
+  document.getElementById("clients-table").innerHTML = matching.map(client => '<tr><td><span class="client-cell"><i>' + escapeHtml(initials(client.name)) + '</i><strong>' + escapeHtml(client.name) + '</strong></span></td><td>' + escapeHtml(client.phone) + '</td><td>' + escapeHtml(new Date(client.first).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })) + '</td><td>' + client.visits + '</td><td><strong>' + money(client.spend) + '</strong></td><td>' + escapeHtml(new Date(client.last).toLocaleDateString("en-KE", { day: "numeric", month: "short" })) + '</td></tr>').join("") || '<tr><td colspan="6" class="muted-cell">No matching clients.</td></tr>';
 }
-
-document.getElementById("dashboard-nav").addEventListener("click", () => {
-  window.history.pushState({}, "", window.location.pathname);
-  showView("dashboard");
-  renderEvents();
-});
-document.getElementById("discover-nav").addEventListener("click", () => {
-  window.history.pushState({}, "", window.location.pathname);
-  showView("discover");
-  renderDiscoverEvents(document.getElementById("event-search").value);
-});
-function openCreateView() {
-  const profile = readProfile();
-  signupForm.classList.toggle("hidden", Boolean(profile));
-  eventForm.classList.toggle("hidden", !profile);
-  if (profile) {
-    document.getElementById("organizer-greeting").textContent = `Creating as ${profile.fullName}`;
-  }
-  showView("create");
+function renderPos() {
+  document.getElementById("pos-list").innerHTML = data.pos.map(pos => {
+    const connected = pos.status === "Connected";
+    return '<article class="pos-card"><span class="pos-logo">' + escapeHtml(pos.initials || initials(pos.provider)) + '</span><div class="pos-card-body"><div class="pos-card-head"><h3>' + escapeHtml(pos.name) + '</h3><span class="pos-state ' + (connected ? "" : "pending") + '">● ' + escapeHtml(pos.status) + '</span></div><p>' + escapeHtml(pos.provider) + ' · ' + escapeHtml(pos.description || pos.contact || "Setup request saved") + '</p><div class="pos-card-foot"><span>' + (connected ? "Sales and ticket scans enabled" : "Awaiting integration setup") + '</span><button type="button" data-pos-action="' + escapeHtml(pos.id) + '">' + (connected ? "Connection details" : "View request") + '</button></div></div></article>';
+  }).join("");
 }
-document.getElementById("create-nav").addEventListener("click", openCreateView);
-document.getElementById("new-event-button").addEventListener("click", openCreateView);
-document.getElementById("empty-create-button").addEventListener("click", openCreateView);
-document.getElementById("hero-create-button").addEventListener("click", openCreateView);
-document.getElementById("discover-create-button").addEventListener("click", openCreateView);
-document.getElementById("event-search").addEventListener("input", (event) => {
-  renderDiscoverEvents(event.currentTarget.value);
-});
-document.getElementById("events-previous").addEventListener("click", () => scrollEvents(-1));
-document.getElementById("events-next").addEventListener("click", () => scrollEvents(1));
-document.getElementById("events-pause").addEventListener("click", (event) => {
-  slideshowPaused = !slideshowPaused;
-  event.currentTarget.textContent = slideshowPaused ? "▶" : "Ⅱ";
-  event.currentTarget.setAttribute("aria-label", slideshowPaused ? "Play event slideshow" : "Pause event slideshow");
-  startSlideshow();
-});
-const discoverEventsList = document.getElementById("discover-events");
-discoverEventsList.addEventListener("mouseenter", () => {
-  window.clearInterval(slideshowTimer);
-});
-discoverEventsList.addEventListener("mouseleave", startSlideshow);
-discoverEventsList.addEventListener("focusin", () => {
-  window.clearInterval(slideshowTimer);
-});
-discoverEventsList.addEventListener("focusout", startSlideshow);
-
-coverInput.addEventListener("change", async () => {
-  const file = coverInput.files && coverInput.files[0];
-  selectedCoverDataUrl = "";
-  coverPreviewWrap.classList.add("hidden");
-  if (!file) return;
-  try {
-    const optimizedImage = await optimizeCoverPhoto(file);
-    if (!coverInput.files || coverInput.files[0] !== file) return;
-    selectedCoverDataUrl = optimizedImage;
-    coverPreview.src = optimizedImage;
-    coverPreviewWrap.classList.remove("hidden");
-  } catch (error) {
-    coverInput.value = "";
-    showToast(error.message || "We couldn't use that cover photo.");
+function renderAll() { renderOverview(); renderEvents(); renderTransactions(); renderClients(); renderPos(); }
+function openDialog(id) {
+  if (id === "sale-dialog") {
+    const select = document.getElementById("sale-event");
+    select.innerHTML = data.events.map(event => '<option value="' + escapeHtml(event.id) + '">' + escapeHtml(event.name) + ' — ' + money(Number(event.price)) + '</option>').join("");
   }
-});
-document.getElementById("remove-cover").addEventListener("click", () => {
-  coverInput.value = "";
-  selectedCoverDataUrl = "";
-  coverPreview.removeAttribute("src");
-  coverPreviewWrap.classList.add("hidden");
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
-    event.preventDefault();
-    document.getElementById("event-search").focus();
-  }
-});
-document.getElementById("back-to-dashboard").addEventListener("click", () => {
-  window.history.pushState({}, "", window.location.pathname);
-  showView("dashboard");
-  renderEvents();
-});
-
-signupForm.addEventListener("submit", (event) => {
+  document.getElementById(id).showModal();
+}
+function exportCsv(filename, rows) {
+  const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url; link.download = filename; link.click();
+  URL.revokeObjectURL(url);
+}
+document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+document.querySelectorAll("[data-open-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.openView)));
+document.getElementById("create-event-button").addEventListener("click", () => openDialog("event-dialog"));
+document.getElementById("event-form").addEventListener("submit", event => {
   event.preventDefault();
-  requestOrganizerCode();
+  const form = new FormData(event.currentTarget);
+  const entry = { id: "evt_" + crypto.randomUUID().slice(0, 8), name: String(form.get("name")).trim(), venue: String(form.get("venue")).trim(), date: String(form.get("date")), time: String(form.get("time")), price: Number(form.get("price")), capacity: Number(form.get("capacity")), icon: "✳" };
+  if (!entry.name || !entry.venue || !entry.date || !Number.isSafeInteger(entry.price) || !Number.isSafeInteger(entry.capacity) || entry.capacity < 1) return;
+  data.events.push(entry); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("event-dialog").close(); toast("Event added to this browser's demo workspace."); setView("events");
 });
-
-document.getElementById("resend-code-button").addEventListener("click", requestOrganizerCode);
-document.getElementById("verify-code-button").addEventListener("click", verifyOrganizerCode);
-document.getElementById("change-number-button").addEventListener("click", () => {
-  pendingOrganizer = null;
-  document.getElementById("organizer-phone").readOnly = false;
-  document.getElementById("organizer-code").value = "";
-  document.getElementById("otp-entry").classList.add("hidden");
-  document.getElementById("organizer-phone").focus();
-});
-
-eventForm.addEventListener("submit", async (event) => {
+document.getElementById("record-sale").addEventListener("click", () => openDialog("sale-dialog"));
+document.getElementById("record-sale-top").addEventListener("click", () => openDialog("sale-dialog"));
+document.getElementById("sale-form").addEventListener("submit", event => {
   event.preventDefault();
-  const formData = new FormData(event.currentTarget);
-  const name = String(formData.get("name") || "").trim();
-  const price = Number(formData.get("price"));
-  const dateTime = dateTimeToIso(String(formData.get("dateTime") || ""));
-  if (!name || !dateTime || new Date(dateTime).getTime() <= Date.now() ||
-      !Number.isSafeInteger(price) || price < 1 || price > 10000000) {
-    showToast("Enter an event name, a future date and time, and a whole-number ticket price from KES 1 to KES 10,000,000.");
-    return;
-  }
-  if (!selectedCoverDataUrl) {
-    showToast("Choose a JPG or PNG cover photo before creating the event.");
-    return;
-  }
-
-  const submitButton = eventForm.querySelector('button[type="submit"]');
-  submitButton.disabled = true;
-  submitButton.textContent = "Creating event…";
-  const events = readEvents();
-  const newEvent = { id: window.crypto.randomUUID(), name, price, dateTime, coverImage: selectedCoverDataUrl };
-  try {
-    if (!saveEvents([newEvent, ...events])) return;
-    eventForm.reset();
-    selectedCoverDataUrl = "";
-    coverPreview.removeAttribute("src");
-    coverPreviewWrap.classList.add("hidden");
-    setEventDateMinimum();
-    window.history.pushState({}, "", window.location.pathname);
-    renderEvents();
-    renderDiscoverEvents(document.getElementById("event-search").value);
-    showView("dashboard");
-    showToast("Event created in this browser. Shared event storage and live payment setup are still needed.");
-  } finally {
-    submitButton.disabled = false;
-    submitButton.innerHTML = 'Create event link <span aria-hidden="true">→</span>';
-  }
+  const form = new FormData(event.currentTarget);
+  const phone = String(form.get("phone")).trim();
+  const eventItem = getEvent(String(form.get("event")));
+  const quantity = Number(form.get("quantity"));
+  if (!eventItem || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) return;
+  const existing = data.transactions.find(tx => tx.phone === phone);
+  const client = String(form.get("name")).trim() || existing?.client || "Guest client";
+  const sale = { id: "TQ-" + Math.floor(10000 + Math.random() * 89999), client, phone, initials: initials(client), eventId: eventItem.id, amount: Number(eventItem.price) * quantity, quantity, channel: "POS", method: String(form.get("method")), date: new Date().toISOString(), status: "Completed" };
+  data.transactions.unshift(sale); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("sale-dialog").close(); toast("Demo sale recorded. No payment was taken."); setView("transactions");
 });
-
-document.getElementById("quantity-minus").addEventListener("click", () => {
-  if (paymentCompleted) return;
-  if (activePaymentRequestId) {
-    showToast("Check the current sandbox payment before changing ticket quantity.");
-    return;
-  }
-  if (ticketQuantity > 1) {
-    ticketQuantity -= 1;
-    setPaymentStatus("");
-    payButton.innerHTML = originalPayButtonHtml;
-    updateGuestTotal();
-  }
+document.getElementById("request-pos").addEventListener("click", () => openDialog("pos-dialog"));
+document.getElementById("pos-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const provider = String(form.get("provider")).trim();
+  const name = String(form.get("name")).trim();
+  const contact = String(form.get("contact")).trim();
+  if (!provider || !name) return;
+  data.pos.push({ id: "pos_" + crypto.randomUUID().slice(0, 8), provider, name, initials: initials(provider), status: "Setup needed", description: contact ? "Contact: " + contact : "Setup request saved", contact });
+  persist(); renderAll(); event.currentTarget.reset(); document.getElementById("pos-dialog").close(); toast("POS setup request saved in this demo workspace.");
 });
-document.getElementById("quantity-plus").addEventListener("click", () => {
-  if (paymentCompleted) return;
-  if (activePaymentRequestId) {
-    showToast("Check the current sandbox payment before changing ticket quantity.");
-    return;
+document.getElementById("event-filter").addEventListener("input", renderEvents);
+document.getElementById("transaction-search").addEventListener("input", renderTransactions);
+document.getElementById("client-search").addEventListener("input", renderClients);
+document.querySelectorAll("[data-transaction-filter]").forEach(button => button.addEventListener("click", () => {
+  activeTransactionFilter = button.dataset.transactionFilter;
+  document.querySelectorAll("[data-transaction-filter]").forEach(tab => tab.classList.toggle("active", tab === button));
+  renderTransactions();
+}));
+document.getElementById("export-transactions").addEventListener("click", () => exportCsv("tiqo-transactions.csv", [["Reference","Client","Phone","Event","Channel","Method","Date","Amount KES","Tickets"], ...data.transactions.map(tx => [tx.id,tx.client,tx.phone,getEvent(tx.eventId)?.name,tx.channel,tx.method,tx.date,tx.amount,tx.quantity])]));
+document.getElementById("export-clients").addEventListener("click", () => exportCsv("tiqo-clients.csv", [["Client","Phone","Visits","Total spend KES","First seen","Last purchase"], ...buildClients().map(client => [client.name,client.phone,client.visits,client.spend,client.first,client.last])]));
+document.addEventListener("click", async event => {
+  const link = event.target.closest("[data-copy-event]");
+  if (link) {
+    const item = getEvent(link.dataset.copyEvent);
+    const url = new URL(window.location.href); url.search = ""; url.hash = "";
+    url.searchParams.set("event", item.id);
+    try { await navigator.clipboard.writeText(url.href); toast("Preview event link copied."); }
+    catch { toast("Copy is unavailable in this browser."); }
   }
-  if (ticketQuantity < 20) {
-    ticketQuantity += 1;
-    setPaymentStatus("");
-    payButton.innerHTML = originalPayButtonHtml;
-    updateGuestTotal();
-  } else {
-    showToast("You can select up to 20 tickets per checkout.");
-  }
+  const posButton = event.target.closest("[data-pos-action]");
+  if (posButton) toast("Live POS credentials will be available after the production backend is connected.");
 });
-payButton.addEventListener("click", submitSandboxPayment);
-
-window.addEventListener("popstate", () => {
-  const params = new URLSearchParams(window.location.search);
-  if (params.has("name") || params.has("price")) loadGuestView(params);
-  else {
-    showView("discover");
-    renderDiscoverEvents(document.getElementById("event-search").value);
-    renderEvents();
-  }
-});
-
-document.getElementById("total-collected").textContent = formatKes(0);
-document.getElementById("transaction-count").textContent = "0";
-setEventDateMinimum();
-const initialParams = new URLSearchParams(window.location.search);
-if (initialParams.has("name") || initialParams.has("price")) {
-  if (!loadGuestView(initialParams)) renderEvents();
-} else {
-  showView("discover");
-  renderDiscoverEvents();
-  renderEvents();
-}
+document.getElementById("workspace-date").textContent = new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
+renderAll();

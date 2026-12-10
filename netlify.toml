@@ -5,3 +5,8 @@
 
 [build.environment]
   NODE_VERSION = "22.12.0"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200

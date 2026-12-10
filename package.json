@@ -6,6 +6,6 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@netlify/blobs": "11.1.12"
+    "@upstash/redis": "1.41.1"
   }
 }
