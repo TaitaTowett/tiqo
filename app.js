@@ -1,4 +1,7 @@
+import { firebaseConfig } from "./firebase-config.js";
+
 const KEY = "tiqo.venue-preview.v1";
+const FIREBASE_VERSION = "13.5.1";
 const seed = {
   events: [
     { id: "evt_001", name: "Nairobi Design Week", category: "Conference", venue: "KICC, Nairobi", date: "2026-12-18", time: "09:00", price: 1500, capacity: 200, icon: "✳" },
@@ -21,6 +24,14 @@ const seed = {
 let data = readStore();
 let activeTransactionFilter = "all";
 let toastTimer;
+let firebaseAuth = null;
+let firestore = null;
+let firebaseAuthApi = null;
+let firestoreApi = null;
+let verifiedOrganizer = null;
+let phoneConfirmation = null;
+let recaptchaVerifier = null;
+let pendingEventCreate = false;
 
 function readStore() {
   try {
@@ -54,7 +65,7 @@ function toast(message) {
 function setView(name) {
   document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "view-" + name));
   document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
-  const titles = { overview: "Overview", events: "Events", transactions: "Transactions", clients: "Attendees", pos: "Payments" };
+  const titles = { overview: "Overview", events: "Events", transactions: "Transactions", clients: "Attendees", pos: "Payments", "public-event": "Event details" };
   document.getElementById("breadcrumb-current").textContent = titles[name] || "Overview";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -133,13 +144,153 @@ function renderPos() {
     return '<article class="pos-card"><span class="pos-logo">' + escapeHtml(pos.initials || initials(pos.provider)) + '</span><div class="pos-card-body"><div class="pos-card-head"><h3>' + escapeHtml(pos.name) + '</h3><span class="pos-state ' + (connected ? "" : "pending") + '">● ' + escapeHtml(pos.status) + '</span></div><p>' + escapeHtml(pos.provider) + ' · ' + escapeHtml(pos.description || pos.contact || "Setup request saved") + '</p><div class="pos-card-foot"><span>' + (connected ? "Sales and ticket scans enabled" : "Awaiting integration setup") + '</span><button type="button" data-pos-action="' + escapeHtml(pos.id) + '">' + (connected ? "Connection details" : "View request") + '</button></div></div></article>';
   }).join("");
 }
+function renderSharedEvent(eventId) {
+  const item = getEvent(eventId);
+  setView("public-event");
+  const name = document.getElementById("shared-event-name");
+  const meta = document.getElementById("shared-event-meta");
+  const venue = document.getElementById("shared-event-venue");
+  const category = document.getElementById("shared-event-category");
+  const price = document.getElementById("shared-event-price");
+  const quantity = document.getElementById("ticket-quantity");
+  const continueButton = document.getElementById("continue-ticket-checkout");
+  if (!item) {
+    name.textContent = "Event not found";
+    meta.textContent = "This preview event may have been removed.";
+    venue.textContent = "";
+    category.textContent = "";
+    price.textContent = "";
+    continueButton.disabled = true;
+    return;
+  }
+  const remaining = Math.max(0, Number(item.capacity) - eventTickets(item.id));
+  name.textContent = item.name;
+  meta.textContent = `${dateLabel(item.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${item.time}`;
+  venue.textContent = item.venue;
+  category.textContent = item.category || "Event";
+  price.textContent = money(Number(item.price));
+  quantity.max = String(Math.max(1, Math.min(20, remaining)));
+  quantity.value = "1";
+  continueButton.disabled = remaining < 1;
+  continueButton.textContent = remaining > 0 ? "Continue" : "Sold out";
+  document.querySelector(".ticket-demo-note").textContent = remaining > 0
+    ? `Up to ${Math.min(20, remaining)} tickets per order · Demo checkout only.`
+    : "This event is sold out.";
+  updateRouteLink();
+  updateTicketTotal();
+}
+function updateRouteLink() {
+  const eventId = new URLSearchParams(window.location.search).get("event");
+  const item = getEvent(eventId);
+  const link = document.getElementById("route-directions");
+  if (!link || !item) return;
+  const route = new URL("https://www.google.com/maps/dir/");
+  route.searchParams.set("api", "1");
+  route.searchParams.set("destination", item.venue);
+  const origin = document.getElementById("route-origin").value.trim();
+  if (origin) route.searchParams.set("origin", origin);
+  route.searchParams.set("travelmode", "driving");
+  link.href = route.toString();
+}
+function updateTicketTotal() {
+  const item = getEvent(new URLSearchParams(window.location.search).get("event"));
+  const quantity = document.getElementById("ticket-quantity");
+  if (!item || !quantity) return;
+  const count = Number(quantity.value);
+  const valid = Number.isSafeInteger(count) && count >= 1 && count <= Number(quantity.max);
+  document.getElementById("ticket-total").textContent = valid ? money(Number(item.price) * count) : "—";
+  document.getElementById("continue-ticket-checkout").disabled = !valid || Number(item.capacity) - eventTickets(item.id) < count;
+}
 function renderAll() { renderOverview(); renderEvents(); renderTransactions(); renderClients(); renderPos(); }
 function openDialog(id) {
+  if (id === "event-dialog" && !isVerifiedOrganizer(verifiedOrganizer)) {
+    pendingEventCreate = true;
+    openOrganizerAuth();
+    return;
+  }
   if (id === "sale-dialog") {
     const select = document.getElementById("sale-event");
     select.innerHTML = data.events.map(event => '<option value="' + escapeHtml(event.id) + '">' + escapeHtml(event.name) + ' — ' + money(Number(event.price)) + '</option>').join("");
   }
   document.getElementById(id).showModal();
+}
+function isVerifiedOrganizer(user) {
+  if (!user) return false;
+  const providers = new Set(user.providerData?.map(({ providerId }) => providerId) || []);
+  return providers.has("phone") || (providers.has("google.com") && user.emailVerified);
+}
+function setAuthStatus(message) {
+  document.getElementById("auth-status").textContent = message;
+}
+function openOrganizerAuth() {
+  const dialog = document.getElementById("organizer-auth-dialog");
+  if (!dialog.open) dialog.showModal();
+  if (!firebaseAuth) {
+    setAuthStatus("Organizer sign-in needs Firebase setup. Preview events stay in this browser.");
+  }
+}
+function updateOrganizerButton(user) {
+  const button = document.getElementById("organizer-auth-button");
+  button.textContent = user ? "Sign out" : "Organizer sign in";
+  button.setAttribute("aria-label", user ? `Sign out ${user.displayName || user.phoneNumber || "organizer"}` : "Organizer sign in");
+}
+async function loadCloudEvents() {
+  if (!firestore || !firestoreApi) return;
+  const snapshot = await firestoreApi.getDocs(firestoreApi.collection(firestore, "events"));
+  data = {
+    events: snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() })),
+    transactions: [],
+    pos: []
+  };
+  renderAll();
+  const sharedId = new URLSearchParams(window.location.search).get("event");
+  if (sharedId) renderSharedEvent(sharedId);
+}
+async function initFirebase() {
+  const ready = ["apiKey", "authDomain", "projectId", "appId"].every((key) => typeof firebaseConfig[key] === "string" && firebaseConfig[key].trim());
+  if (!ready) return;
+  try {
+    const [appApi, authApi, dbApi] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`)
+    ]);
+    const app = appApi.initializeApp(firebaseConfig);
+    firebaseAuthApi = authApi;
+    firestoreApi = dbApi;
+    firebaseAuth = authApi.getAuth(app);
+    firestore = dbApi.getFirestore(app);
+    authApi.onAuthStateChanged(firebaseAuth, async (user) => {
+      verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
+      updateOrganizerButton(verifiedOrganizer);
+      if (user && !verifiedOrganizer) {
+        setAuthStatus("Use a verified Google account or verify your phone number.");
+        await authApi.signOut(firebaseAuth);
+        return;
+      }
+      if (verifiedOrganizer) {
+        if (document.getElementById("organizer-auth-dialog").open) document.getElementById("organizer-auth-dialog").close();
+        setAuthStatus("Your account is verified.");
+        if (pendingEventCreate) {
+          pendingEventCreate = false;
+          openDialog("event-dialog");
+        }
+      }
+    });
+    try {
+      await loadCloudEvents();
+    } catch (error) {
+      toast("Firebase is connected, but the public events collection could not be loaded. Check Firestore rules.");
+    }
+  } catch (error) {
+    console.error("Firebase setup failed", error);
+    setAuthStatus("Firebase setup could not start. Check the web config and authorized domain.");
+  }
+}
+function normalizeE164Phone(value) {
+  const compact = String(value || "").replace(/[\s()-]/g, "");
+  const normalized = compact.startsWith("+") ? compact : compact.startsWith("0") ? `+254${compact.slice(1)}` : compact.startsWith("254") ? `+${compact}` : "";
+  return /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null;
 }
 function exportCsv(filename, rows) {
   const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"', '""') + '"').join(",")).join("\r\n");
@@ -151,12 +302,26 @@ function exportCsv(filename, rows) {
 document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
 document.querySelectorAll("[data-open-view]").forEach(button => button.addEventListener("click", () => setView(button.dataset.openView)));
 document.getElementById("create-event-button").addEventListener("click", () => openDialog("event-dialog"));
-document.getElementById("event-form").addEventListener("submit", event => {
+document.getElementById("event-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const form = new FormData(event.currentTarget);
+  const formElement = event.currentTarget;
+  if (!firestore || !firestoreApi || !isVerifiedOrganizer(verifiedOrganizer)) {
+    pendingEventCreate = true;
+    openOrganizerAuth();
+    return;
+  }
+  const form = new FormData(formElement);
   const entry = { id: "evt_" + crypto.randomUUID().slice(0, 8), name: String(form.get("name")).trim(), venue: String(form.get("venue")).trim(), category: String(form.get("category")) || "Other", date: String(form.get("date")), time: String(form.get("time")), price: Number(form.get("price")), capacity: Number(form.get("capacity")), icon: "✳" };
-  if (!entry.name || !entry.venue || !entry.date || !Number.isSafeInteger(entry.price) || !Number.isSafeInteger(entry.capacity) || entry.capacity < 1) return;
-  data.events.push(entry); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("event-dialog").close(); toast("Event added to this browser's demo workspace."); setView("events");
+  if (!entry.name || entry.name.length > 80 || !entry.venue || entry.venue.length > 160 || !entry.date || !Number.isSafeInteger(entry.price) || entry.price < 0 || entry.price > 10000000 || !Number.isSafeInteger(entry.capacity) || entry.capacity < 1 || entry.capacity > 20000) return;
+  try {
+    const record = { ...entry, organizerId: verifiedOrganizer.uid, createdAt: firestoreApi.serverTimestamp() };
+    const saved = await firestoreApi.addDoc(firestoreApi.collection(firestore, "events"), record);
+    data.events.push({ ...entry, id: saved.id, organizerId: verifiedOrganizer.uid });
+    renderAll(); formElement.reset(); document.getElementById("event-dialog").close(); toast("Event created."); setView("events");
+  } catch (error) {
+    console.error("Event creation failed", error);
+    toast("Could not save the event. Check your sign-in and Firestore rules.");
+  }
 });
 document.getElementById("record-sale").addEventListener("click", () => openDialog("sale-dialog"));
 document.getElementById("sale-form").addEventListener("submit", event => {
@@ -166,12 +331,67 @@ document.getElementById("sale-form").addEventListener("submit", event => {
   const eventItem = getEvent(String(form.get("event")));
   const quantity = Number(form.get("quantity"));
   if (!eventItem || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 20) return;
+  if (quantity > Number(eventItem.capacity) - eventTickets(eventItem.id)) { toast("Not enough tickets remain for this event."); return; }
   const existing = data.transactions.find(tx => tx.phone === phone);
   const client = String(form.get("name")).trim() || existing?.client || "Guest client";
   const sale = { id: "TQ-" + Math.floor(10000 + Math.random() * 89999), client, phone, initials: initials(client), eventId: eventItem.id, amount: Number(eventItem.price) * quantity, quantity, channel: "POS", method: String(form.get("method")), date: new Date().toISOString(), status: "Completed" };
   data.transactions.unshift(sale); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("sale-dialog").close(); toast("Demo sale recorded. No payment was taken."); setView("transactions");
 });
 document.getElementById("request-pos").addEventListener("click", () => openDialog("pos-dialog"));
+document.getElementById("organizer-auth-button").addEventListener("click", async () => {
+  if (!verifiedOrganizer || !firebaseAuth || !firebaseAuthApi) { openOrganizerAuth(); return; }
+  try {
+    await firebaseAuthApi.signOut(firebaseAuth);
+    toast("Signed out.");
+  } catch {
+    toast("Could not sign out. Try again.");
+  }
+});
+document.getElementById("close-auth-dialog").addEventListener("click", () => {
+  pendingEventCreate = false;
+  document.getElementById("organizer-auth-dialog").close();
+});
+document.getElementById("organizer-auth-dialog").addEventListener("cancel", () => { pendingEventCreate = false; });
+document.getElementById("google-sign-in").addEventListener("click", async () => {
+  if (!firebaseAuth || !firebaseAuthApi) { setAuthStatus("Add your Firebase web config and enable Google in Firebase Authentication."); return; }
+  try {
+    const provider = new firebaseAuthApi.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await firebaseAuthApi.signInWithPopup(firebaseAuth, provider);
+  } catch (error) {
+    console.error("Google sign-in failed", error);
+    setAuthStatus("Google sign-in did not complete. Check the Firebase authorized domains and Google provider.");
+  }
+});
+document.getElementById("send-phone-code").addEventListener("click", async () => {
+  if (!firebaseAuth || !firebaseAuthApi) { setAuthStatus("Add your Firebase web config and enable Phone in Firebase Authentication."); return; }
+  const phone = normalizeE164Phone(document.getElementById("organizer-phone").value);
+  if (!phone) { setAuthStatus("Enter a valid number with country code, such as +254 712 345 678."); return; }
+  try {
+    if (recaptchaVerifier) recaptchaVerifier.clear();
+    document.getElementById("phone-recaptcha").replaceChildren();
+    recaptchaVerifier = new firebaseAuthApi.RecaptchaVerifier(firebaseAuth, "phone-recaptcha", { size: "normal" });
+    phoneConfirmation = await firebaseAuthApi.signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifier);
+    document.getElementById("phone-code-field").hidden = false;
+    setAuthStatus("Code sent. Enter the 6 digit code from your SMS.");
+  } catch (error) {
+    console.error("Phone verification request failed", error);
+    if (recaptchaVerifier) { recaptchaVerifier.clear(); recaptchaVerifier = null; }
+    setAuthStatus("Could not send a code. Check the number, reCAPTCHA and Firebase SMS settings.");
+  }
+});
+document.getElementById("confirm-phone-code").addEventListener("click", async () => {
+  const code = document.getElementById("organizer-code").value.trim();
+  if (!phoneConfirmation || !/^\d{6}$/.test(code)) { setAuthStatus("Enter the 6 digit code from your SMS."); return; }
+  try {
+    await phoneConfirmation.confirm(code);
+    phoneConfirmation = null;
+    setAuthStatus("Phone verified. Signing you in…");
+  } catch (error) {
+    console.error("Phone verification failed", error);
+    setAuthStatus("That code could not be verified. Check it and try again.");
+  }
+});
 document.getElementById("pos-form").addEventListener("submit", event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
@@ -185,6 +405,12 @@ document.getElementById("pos-form").addEventListener("submit", event => {
 document.getElementById("event-filter").addEventListener("input", renderEvents);
 document.getElementById("transaction-search").addEventListener("input", renderTransactions);
 document.getElementById("client-search").addEventListener("input", renderClients);
+document.getElementById("route-origin").addEventListener("input", updateRouteLink);
+document.getElementById("ticket-quantity").addEventListener("input", updateTicketTotal);
+document.getElementById("continue-ticket-checkout").addEventListener("click", () => {
+  updateTicketTotal();
+  if (!document.getElementById("continue-ticket-checkout").disabled) toast("Ticket checkout is not connected yet. No payment was taken.");
+});
 document.querySelectorAll("[data-transaction-filter]").forEach(button => button.addEventListener("click", () => {
   activeTransactionFilter = button.dataset.transactionFilter;
   document.querySelectorAll("[data-transaction-filter]").forEach(tab => tab.classList.toggle("active", tab === button));
@@ -206,3 +432,7 @@ document.addEventListener("click", async event => {
 });
 document.getElementById("workspace-date").textContent = new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 renderAll();
+updateOrganizerButton(null);
+initFirebase();
+const sharedEventId = new URLSearchParams(window.location.search).get("event");
+if (sharedEventId) renderSharedEvent(sharedEventId);

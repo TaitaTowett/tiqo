@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedOrganizer() {
+      return request.auth != null && (
+        request.auth.token.firebase.sign_in_provider == 'phone' ||
+        (request.auth.token.firebase.sign_in_provider == 'google.com' &&
+          request.auth.token.email_verified == true)
+      );
+    }
+
+    function validEvent(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'venue', 'date', 'time', 'price',
+          'capacity', 'icon', 'organizerId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'venue', 'date', 'time', 'price',
+          'capacity', 'icon', 'organizerId', 'createdAt'
+        ]) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() <= 40 &&
+        data.venue is string && data.venue.size() > 0 && data.venue.size() <= 160 &&
+        data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.time is string && data.time.matches('^[0-9]{2}:[0-9]{2}$') &&
+        data.price is int && data.price >= 0 && data.price <= 10000000 &&
+        data.capacity is int && data.capacity >= 1 && data.capacity <= 20000 &&
+        data.icon is string && data.icon.size() <= 8 &&
+        data.organizerId is string &&
+        data.createdAt is timestamp;
+    }
+
+    match /events/{eventId} {
+      // Public event details only. Do not store attendee or payment details here.
+      allow read: if true;
+      allow create: if verifiedOrganizer() &&
+        validEvent(request.resource.data) &&
+        request.resource.data.organizerId == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+      allow update: if verifiedOrganizer() &&
+        resource.data.organizerId == request.auth.uid &&
+        request.resource.data.organizerId == request.auth.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        validEvent(request.resource.data);
+      allow delete: if verifiedOrganizer() &&
+        resource.data.organizerId == request.auth.uid;
+    }
+  }
+}
