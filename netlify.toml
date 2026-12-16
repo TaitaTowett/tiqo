@@ -1,5 +1,5 @@
 [build]
-  command = "mkdir -p public && cp index.html styles.css app.js logo.svg public/"
+  command = "mkdir -p public && cp index.html styles.css app.js logo.svg CNAME public/"
   publish = "public"
   functions = "netlify/functions"
 

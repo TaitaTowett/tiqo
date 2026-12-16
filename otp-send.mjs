@@ -66,7 +66,7 @@ export default async function handler(request) {
     username: config.username,
     to: `+${phone}`,
     bulkSMSMode: "1",
-    message: `Your TIQO verification code is ${code}. It expires in 5 minutes. Do not share it.`
+    message: `Your Xperienze verification code is ${code}. It expires in 5 minutes. Do not share it.`
   });
   let result;
   try {

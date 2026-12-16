@@ -1,44 +1,20 @@
-# TIQO
+# Xperienze
 
-**Independent ticketing for clubs, event teams and community venues.**
+**Life is short. Xperienze it.**
 
-TIQO brings online ticket links, door sales, client records and transaction reporting into one venue workspace. The direction is simple: clubs own their client relationships, and online and point-of-sale sales can be managed side by side.
+Xperienze is an event ticketing dashboard for conferences, festivals, sports, classes, community gatherings and more.
 
+- Website: https://xperienze.co.ke
 - GitHub Pages preview: https://taitatowett.github.io/tiqo/
-- Existing live site: https://tiqo-orpin.vercel.app
 
-## What this preview includes
+## Preview
 
-- A venue overview with sales, ticket, client and POS summaries.
-- Event creation and a searchable event list.
-- An in-browser demo ledger for online and point-of-sale sales.
-- Client history, transaction filters and CSV exports.
-- POS setup requests and an example sale webhook payload.
+The dashboard includes event creation, sales and attendee summaries, transaction and attendee lists, and payment connection setup. Preview records are saved only in the current browser. Demo sales do not take payments.
 
-The preview stores its sample data in the current browser. Recording a demo sale does not charge a payment method. The POS screen does not connect to a live terminal, send webhooks or issue credentials.
+The GitHub Pages workflow publishes the static site from `main` or `master`. The `CNAME` file sets the custom domain for GitHub Pages. In HostAfrica DNS, point the apex domain to GitHub Pages using the current A and AAAA records GitHub documents, then add `www` as a CNAME to `taitatowett.github.io`. GitHub Pages must also have the custom domain enabled for the repository and HTTPS enabled after DNS verification.
 
-## GitHub Pages
+## Production requirements
 
-The repository's **Deploy TIQO to GitHub Pages** workflow publishes the static preview when changes reach `main`. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. The public project site is:
+This repository is still a browser preview. It does not provide organizer accounts, email or phone sign-in, shared event storage, live card or M-Pesa checkout, or organizer payouts. The existing OTP and M-Pesa handlers are sandbox-only and are not connected to this Pages app.
 
-https://taitatowett.github.io/tiqo/
-
-The existing Vercel website remains available at https://tiqo-orpin.vercel.app.
-
-## Local preview
-
-Open `index.html` in a modern browser or serve the repository with any static file server. The main dashboard, event form, sale form, POS setup requests, table filters and CSV exports run in the browser.
-
-## Production work still required
-
-GitHub Pages hosts static files. A production ticketing service needs a shared, authenticated backend before different clubs, tills and clients can use it independently. In particular, production must add:
-
-- Venue workspaces, staff roles, authentication and a shared database for events, inventory and client records.
-- A server-side transaction ledger with payment-provider reconciliation, idempotent callbacks, refunds and audit history.
-- Ticket issuance, signed QR codes, offline-capable door validation and duplicate-scan prevention.
-- POS adapters or a signed webhook API, per-venue credentials, product mapping and sync monitoring.
-- Consent, retention and export controls for client information.
-- Monitoring, rate limits, backups and a documented fee and settlement policy.
-
-The existing `api/` and `netlify/` directories contain earlier OTP and Daraja sandbox handlers. They are not wired into this Pages preview and do not provide the shared production features above. Do not use this preview to collect real money or store real customer data.
-
+Before accepting real payments, Xperienze needs a production backend, an approved payment-provider account, verified organizer identities and payout details, a reconciled transaction ledger, refund handling, and secure ticket issuance. Safaricom till `3424899` is not configured in this preview. Do not collect real payments or payout account details through it.

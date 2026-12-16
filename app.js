@@ -1,9 +1,9 @@
 const KEY = "tiqo.venue-preview.v1";
 const seed = {
   events: [
-    { id: "evt_001", name: "Friday Night Live", venue: "Nairobi Social Club", date: "2026-12-12", time: "20:00", price: 1500, capacity: 200, icon: "♫" },
-    { id: "evt_002", name: "Sunday Rooftop Brunch", venue: "Nairobi Social Club", date: "2026-12-20", time: "11:00", price: 2500, capacity: 120, icon: "☼" },
-    { id: "evt_003", name: "New Year's Eve: After Hours", venue: "Nairobi Social Club", date: "2026-12-31", time: "21:00", price: 4000, capacity: 80, icon: "✳" }
+    { id: "evt_001", name: "Nairobi Design Week", category: "Conference", venue: "KICC, Nairobi", date: "2026-12-18", time: "09:00", price: 1500, capacity: 200, icon: "✳" },
+    { id: "evt_002", name: "Karura Holiday Run", category: "Sports", venue: "Karura Forest, Nairobi", date: "2026-12-20", time: "07:00", price: 800, capacity: 120, icon: "↗" },
+    { id: "evt_003", name: "Jamhuri Food Market", category: "Food & drink", venue: "Uhuru Gardens, Nairobi", date: "2026-12-27", time: "10:00", price: 500, capacity: 500, icon: "✳" }
   ],
   transactions: [
     { id: "TQ-84291", client: "Amina Kilonzo", phone: "+254 712 345 678", initials: "AK", eventId: "evt_001", amount: 42000, quantity: 85, channel: "Online", method: "M-Pesa", date: "2026-12-10T11:42:00+03:00", status: "Completed" },
@@ -80,12 +80,12 @@ function renderOverview() {
 }
 function renderEvents() {
   const query = document.getElementById("event-filter").value.trim().toLowerCase();
-  const events = [...data.events].filter(event => (event.name + event.venue).toLowerCase().includes(query)).sort((a,b) => a.date.localeCompare(b.date));
+  const events = [...data.events].filter(event => (event.name + event.venue + (event.category || "Other")).toLowerCase().includes(query)).sort((a,b) => a.date.localeCompare(b.date));
   document.getElementById("event-total").textContent = String(data.events.length);
   document.getElementById("events-table").innerHTML = events.map(event => {
     const sold = eventTickets(event.id);
-    return '<tr><td><span class="event-cell"><span class="event-thumb">' + escapeHtml(event.icon || "✳") + '</span>' + escapeHtml(event.name) + '</span></td><td>' + escapeHtml(dateLabel(event.date, { day: "numeric", month: "short", year: "numeric" })) + ' · ' + escapeHtml(event.time) + '</td><td><span class="status-tag">On sale</span></td><td>' + sold + ' / ' + Number(event.capacity).toLocaleString("en-KE") + '</td><td>' + money(eventSales(event.id)) + '</td><td><button class="row-link" data-copy-event="' + escapeHtml(event.id) + '">Copy link</button></td></tr>';
-  }).join("") || '<tr><td colspan="6" class="muted-cell">No matching events.</td></tr>';
+    return '<tr><td><span class="event-cell"><span class="event-thumb">' + escapeHtml(event.icon || "✳") + '</span>' + escapeHtml(event.name) + '</span></td><td><span class="event-category">' + escapeHtml(event.category || "Other") + '</span></td><td>' + escapeHtml(dateLabel(event.date, { day: "numeric", month: "short", year: "numeric" })) + ' · ' + escapeHtml(event.time) + '</td><td><span class="status-tag">On sale</span></td><td>' + sold + ' / ' + Number(event.capacity).toLocaleString("en-KE") + '</td><td>' + money(eventSales(event.id)) + '</td><td><button class="row-link" data-copy-event="' + escapeHtml(event.id) + '">Copy link</button></td></tr>';
+  }).join("") || '<tr><td colspan="7" class="muted-cell">No matching events.</td></tr>';
 }
 function renderTransactions() {
   const query = document.getElementById("transaction-search").value.trim().toLowerCase();
@@ -155,7 +155,7 @@ document.getElementById("create-event-button").addEventListener("click", () => o
 document.getElementById("event-form").addEventListener("submit", event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
-  const entry = { id: "evt_" + crypto.randomUUID().slice(0, 8), name: String(form.get("name")).trim(), venue: String(form.get("venue")).trim(), date: String(form.get("date")), time: String(form.get("time")), price: Number(form.get("price")), capacity: Number(form.get("capacity")), icon: "✳" };
+  const entry = { id: "evt_" + crypto.randomUUID().slice(0, 8), name: String(form.get("name")).trim(), venue: String(form.get("venue")).trim(), category: String(form.get("category")) || "Other", date: String(form.get("date")), time: String(form.get("time")), price: Number(form.get("price")), capacity: Number(form.get("capacity")), icon: "✳" };
   if (!entry.name || !entry.venue || !entry.date || !Number.isSafeInteger(entry.price) || !Number.isSafeInteger(entry.capacity) || entry.capacity < 1) return;
   data.events.push(entry); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("event-dialog").close(); toast("Event added to this browser's demo workspace."); setView("events");
 });
@@ -192,8 +192,8 @@ document.querySelectorAll("[data-transaction-filter]").forEach(button => button.
   document.querySelectorAll("[data-transaction-filter]").forEach(tab => tab.classList.toggle("active", tab === button));
   renderTransactions();
 }));
-document.getElementById("export-transactions").addEventListener("click", () => exportCsv("tiqo-transactions.csv", [["Reference","Client","Phone","Event","Channel","Method","Date","Amount KES","Tickets"], ...data.transactions.map(tx => [tx.id,tx.client,tx.phone,getEvent(tx.eventId)?.name,tx.channel,tx.method,tx.date,tx.amount,tx.quantity])]));
-document.getElementById("export-clients").addEventListener("click", () => exportCsv("tiqo-clients.csv", [["Client","Phone","Visits","Total spend KES","First seen","Last purchase"], ...buildClients().map(client => [client.name,client.phone,client.visits,client.spend,client.first,client.last])]));
+document.getElementById("export-transactions").addEventListener("click", () => exportCsv("xperienze-transactions.csv", [["Reference","Client","Phone","Event","Channel","Method","Date","Amount KES","Tickets"], ...data.transactions.map(tx => [tx.id,tx.client,tx.phone,getEvent(tx.eventId)?.name,tx.channel,tx.method,tx.date,tx.amount,tx.quantity])]));
+document.getElementById("export-clients").addEventListener("click", () => exportCsv("xperienze-clients.csv", [["Client","Phone","Visits","Total spend KES","First seen","Last purchase"], ...buildClients().map(client => [client.name,client.phone,client.visits,client.spend,client.first,client.last])]));
 document.addEventListener("click", async event => {
   const link = event.target.closest("[data-copy-event]");
   if (link) {

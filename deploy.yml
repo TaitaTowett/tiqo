@@ -1,4 +1,4 @@
-name: Deploy TIQO to GitHub Pages
+name: Deploy Xperienze to GitHub Pages
 
 on:
   push:

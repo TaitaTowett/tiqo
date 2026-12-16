@@ -1,4 +1,4 @@
-name: Deploy TIQO to GitHub Pages
+name: Deploy Xperienze to GitHub Pages
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
       - name: Prepare website files
         run: |
           mkdir public
-          cp index.html styles.css app.js logo.svg public/
+          cp index.html styles.css app.js logo.svg CNAME public/
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:

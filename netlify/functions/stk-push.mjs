@@ -111,7 +111,7 @@ export default async function handler(request) {
       PartyB: config.shortcode,
       PhoneNumber: phone,
       CallBackURL: config.callbackUrl,
-      AccountReference: "TIQO",
+      AccountReference: "XPERIENZE",
       TransactionDesc: "Event tickets"
     });
     result = response.result;
