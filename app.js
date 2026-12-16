@@ -54,7 +54,7 @@ function toast(message) {
 function setView(name) {
   document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "view-" + name));
   document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === name));
-  const titles = { overview: "Overview", events: "Events", transactions: "Transactions", clients: "Clients", pos: "POS connections" };
+  const titles = { overview: "Overview", events: "Events", transactions: "Transactions", clients: "Attendees", pos: "Payments" };
   document.getElementById("breadcrumb-current").textContent = titles[name] || "Overview";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -65,9 +65,8 @@ function renderOverview() {
   document.getElementById("metric-gross").textContent = money(gross);
   document.getElementById("metric-tickets").textContent = count.toLocaleString("en-KE");
   document.getElementById("metric-clients").textContent = people.size.toLocaleString("en-KE");
-  document.getElementById("metric-pos").innerHTML = escapeHtml(String(data.pos.filter(pos => pos.status === "Connected").length)) + " <em>of " + escapeHtml(String(Math.max(data.pos.length, 2))) + "</em>";
-  document.getElementById("metric-pos").nextElementSibling.innerHTML = '<span class="connection-status">● ' + data.pos.filter(pos => pos.status === "Connected").length + ' active</span> · ' + data.pos.filter(pos => pos.status !== "Connected").length + ' setup needed';
   document.getElementById("nav-event-count").textContent = String(data.events.length);
+  document.getElementById("metric-events").textContent = String(data.events.length);
   const events = [...data.events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   document.getElementById("overview-event-list").innerHTML = events.map(event => {
     const date = new Date(event.date + "T12:00:00");
@@ -160,7 +159,6 @@ document.getElementById("event-form").addEventListener("submit", event => {
   data.events.push(entry); persist(); renderAll(); event.currentTarget.reset(); document.getElementById("event-dialog").close(); toast("Event added to this browser's demo workspace."); setView("events");
 });
 document.getElementById("record-sale").addEventListener("click", () => openDialog("sale-dialog"));
-document.getElementById("record-sale-top").addEventListener("click", () => openDialog("sale-dialog"));
 document.getElementById("sale-form").addEventListener("submit", event => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
