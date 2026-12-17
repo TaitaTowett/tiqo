@@ -1,35 +1,9 @@
 import { text } from "../dom.js";
 import { dateLabel, money } from "../format.js";
 import { eventTickets, getEvent } from "../store.js";
-import { paymentApiBaseUrl } from "../../firebase-config.js";
 
 let activeEventId = null;
-let activePaymentRequestId = null;
 let checkoutBusy = false;
-
-const sleep = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-
-function paymentApiUrl(path) {
-  if (!paymentApiBaseUrl) return null;
-  const base = new URL(paymentApiBaseUrl);
-  if (base.protocol !== "https:") throw new Error("Checkout is temporarily unavailable.");
-  return new URL(path, base).toString();
-}
-
-async function readPaymentResponse(response) {
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Checkout is temporarily unavailable. Please try again later.");
-  }
-  if (!response.ok) {
-    const error = new Error(data?.error || "Checkout could not be started. Please try again.");
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
 
 function remainingTickets(event) {
   return Math.max(0, Number(event.capacity) - eventTickets(event.id));
@@ -66,7 +40,7 @@ export function renderSharedEvent(eventId) {
   quantity.value = "1";
   checkout.disabled = remaining < 1;
   note.textContent = remaining > 0 ? "" : "This event is sold out.";
-  checkout.textContent = remaining > 0 ? "Pay with M-Pesa" : "Sold out";
+  checkout.textContent = remaining > 0 ? "Pay with PayHero" : "Sold out";
   updateRouteLink();
   updateTicketTotal();
 }
@@ -99,19 +73,7 @@ export function updateRouteLink() {
   link.href = route.toString();
 }
 
-async function waitForPayment(requestId) {
-  const statusUrl = paymentApiUrl(`/api/stk-status?requestId=${encodeURIComponent(requestId)}`);
-  for (let attempt = 0; attempt < 18; attempt += 1) {
-    await sleep(2500);
-    const response = await fetch(statusUrl, { headers: { Accept: "application/json" } });
-    const result = await readPaymentResponse(response);
-    if (result.status === "succeeded") return { status: "succeeded", message: "Payment confirmed." };
-    if (result.status === "failed") return { status: "failed", message: result.message || "The sandbox payment was not completed. Please try again." };
-  }
-  return { status: "pending", message: "Still waiting for the sandbox response. Check your phone and do not start another request yet." };
-}
-
-export async function startTicketCheckout() {
+export function startTicketCheckout() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
   const phone = document.getElementById("payment-phone");
@@ -132,51 +94,20 @@ export async function startTicketCheckout() {
     phone.focus();
     return;
   }
-  if (!paymentApiBaseUrl) {
-    note.textContent = "Sandbox checkout is not available yet. Please try again later.";
-    return;
-  }
-
-  checkoutBusy = true;
-  button.disabled = true;
-  button.textContent = "Connecting to Daraja…";
-  note.textContent = "Sending your payment request.";
-  activePaymentRequestId ||= crypto.randomUUID();
-
   try {
-    const response = await fetch(paymentApiUrl("/api/stk-push"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        requestId: activePaymentRequestId,
-        amount,
-        quantity: count,
-        phone: phoneValue,
-        eventName: event.name
-      })
-    });
-    const result = await readPaymentResponse(response);
-    if (result.status === "failed") {
-      note.textContent = result.error || "The sandbox request failed. Please check the number and try again.";
-      activePaymentRequestId = null;
-      return;
-    }
-    if (result.status === "pending" || result.status === "unknown" || result.status === "submitting") {
-      note.textContent = result.message || "Sandbox request sent. Follow the payment prompt if one appears.";
-      const final = await waitForPayment(activePaymentRequestId);
-      note.textContent = final.message;
-      if (final.status !== "pending") activePaymentRequestId = null;
-    } else {
-      note.textContent = result.message || "Sandbox request received. Follow the payment prompt if one appears.";
-    }
+    const checkoutUrl = new URL("https://lipwa.link/15219");
+    checkoutUrl.searchParams.set("amount", String(amount));
+    checkoutUrl.searchParams.set("phone", normalizedPhone);
+    checkoutUrl.searchParams.set("reference", `TQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+    button.disabled = true;
+    button.textContent = "Opening PayHero…";
+    note.textContent = "Opening PayHero checkout.";
+    checkoutBusy = true;
+    window.location.assign(checkoutUrl.toString());
   } catch (error) {
-    if ([400, 409, 429, 502].includes(error.status)) activePaymentRequestId = null;
-    note.textContent = error instanceof TypeError
-      ? "Could not reach the sandbox checkout. Please try again later."
-      : error.message || "Checkout could not be completed. Please try again.";
-  } finally {
     checkoutBusy = false;
     button.disabled = false;
-    button.textContent = "Pay with M-Pesa";
+    button.textContent = "Pay with PayHero";
+    note.textContent = "Could not open PayHero checkout. Please try again.";
   }
 }
