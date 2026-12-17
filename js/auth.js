@@ -34,6 +34,28 @@ function setAuthStatus(message) {
   if (node) node.textContent = message;
 }
 
+function phoneRequestErrorMessage(error) {
+  switch (error?.code) {
+    case "auth/invalid-phone-number":
+      return "Enter a valid phone number in international format, such as +254 712 345 678.";
+    case "auth/operation-not-allowed":
+      return "Phone sign-in is disabled in Firebase Authentication. Enable the Phone provider.";
+    case "auth/unauthorized-domain":
+      return "This site is not authorized for Firebase phone sign-in. Add its domain in Firebase Authentication settings.";
+    case "auth/captcha-check-failed":
+    case "auth/missing-app-credential":
+    case "auth/invalid-app-credential":
+      return "reCAPTCHA verification failed. Reload the page and try again from the HTTPS site.";
+    case "auth/quota-exceeded":
+    case "auth/too-many-requests":
+      return "Firebase temporarily blocked SMS requests. Check the SMS quota and billing settings, then try again later.";
+    case "auth/network-request-failed":
+      return "Firebase could not be reached. Check your connection and try again.";
+    default:
+      return `Could not send the code (${error?.code || "unknown error"}). Check Firebase Phone sign-in, SMS region policy, billing and reCAPTCHA settings.`;
+  }
+}
+
 function updateOrganizerButton(user) {
   const button = document.getElementById("organizer-auth-button");
   if (!button) return;
@@ -139,7 +161,7 @@ async function requestPhoneCode() {
   } catch (error) {
     console.warn("Phone verification request failed", error);
     resetRecaptcha();
-    setAuthStatus("Could not send a code. Check the number, reCAPTCHA and Firebase SMS settings.");
+    setAuthStatus(phoneRequestErrorMessage(error));
   }
 }
 
