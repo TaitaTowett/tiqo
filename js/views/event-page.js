@@ -1,5 +1,5 @@
 import { text } from "../dom.js";
-import { dateLabel, money, number } from "../format.js";
+import { dateLabel, money } from "../format.js";
 import { eventTickets, getEvent } from "../store.js";
 import { paymentApiBaseUrl } from "../../firebase-config.js";
 
@@ -65,9 +65,7 @@ export function renderSharedEvent(eventId) {
   quantity.max = String(Math.max(1, Math.min(20, remaining)));
   quantity.value = "1";
   checkout.disabled = remaining < 1;
-  note.textContent = remaining > 0
-    ? `Daraja sandbox checkout. Payments are simulated; no real money is taken. Up to ${number(Math.min(20, remaining))} tickets per order.`
-    : "This event is sold out.";
+  note.textContent = remaining > 0 ? "" : "This event is sold out.";
   checkout.textContent = remaining > 0 ? "Pay with M-Pesa" : "Sold out";
   updateRouteLink();
   updateTicketTotal();
@@ -133,7 +131,7 @@ export async function startTicketCheckout() {
   checkoutBusy = true;
   button.disabled = true;
   button.textContent = "Connecting to Daraja…";
-  note.textContent = "Sending your sandbox payment request. No real money is taken.";
+  note.textContent = "Sending your payment request.";
   activePaymentRequestId ||= crypto.randomUUID();
 
   try {
