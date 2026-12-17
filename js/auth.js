@@ -56,6 +56,27 @@ function phoneRequestErrorMessage(error) {
   }
 }
 
+function googleSignInErrorMessage(error) {
+  switch (error?.code) {
+    case "auth/operation-not-allowed":
+      return "Google sign-in is disabled in Firebase Authentication. Enable the Google provider.";
+    case "auth/unauthorized-domain":
+      return "This site is not authorized for Firebase sign-in. Add its domain in Firebase Authentication settings.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.";
+    case "auth/popup-closed-by-user":
+      return "The Google sign-in window was closed before sign-in finished. Try again and complete the Google prompt.";
+    case "auth/cancelled-popup-request":
+      return "Another Google sign-in window is already open. Finish or close it, then try again.";
+    case "auth/account-exists-with-different-credential":
+      return "An account already exists with this email using a different sign-in method. Sign in with that method first.";
+    case "auth/network-request-failed":
+      return "Firebase could not be reached. Check your connection and try again.";
+    default:
+      return `Google sign-in failed (${error?.code || "unknown error"}). Check the Firebase Google provider and OAuth configuration.`;
+  }
+}
+
 function updateOrganizerButton(user) {
   const button = document.getElementById("organizer-auth-button");
   if (!button) return;
@@ -138,7 +159,7 @@ async function signInWithGoogle() {
     await authApi.signInWithPopup(firebaseAuth, provider);
   } catch (error) {
     console.warn("Google sign-in did not complete", error);
-    setAuthStatus("Google sign-in did not complete. Check the authorized domains and Google provider.");
+    setAuthStatus(googleSignInErrorMessage(error));
   }
 }
 
