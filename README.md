@@ -9,7 +9,7 @@ Xperienze is an event ticketing dashboard for conferences, festivals, sports, cl
 
 ## Preview
 
-The dashboard includes event management, attendee ticket counts, and a public event page with Google Maps directions. Until Firebase is configured, events are preview data stored in the current browser, and checkout does not take payments.
+The dashboard includes event management, attendee ticket counts, and a public event page with Google Maps directions. Public event names open ticket pages. Ticket checkout uses the Daraja sandbox flow when a separate HTTPS API is configured; sandbox requests do not represent real payments or issue production tickets.
 
 The GitHub Pages workflow publishes the static site from `main` or `master`. The `CNAME` file sets the custom domain for GitHub Pages. In HostAfrica DNS, point the apex domain to GitHub Pages using the current A and AAAA records GitHub documents, then add `www` as a CNAME to `taitatowett.github.io`. GitHub Pages must also have the custom domain enabled for the repository and HTTPS enabled after DNS verification.
 
@@ -22,4 +22,20 @@ The GitHub Pages workflow publishes the static site from `main` or `master`. The
 3. Create a Cloud Firestore database with ID `default` and deploy the included rules with `firebase deploy --only firestore:rules`.
 4. Deploy the site, then test Google sign-in, phone verification, event creation and public event links on the authorized HTTPS domain.
 
-The rules make event details public and restrict event writes to signed-in users with a verified Google email or Firebase-verified phone. Keep attendee details and payment data out of public event documents. This preview still has no live checkout, ticket issuance, refund handling or organizer payouts. The existing M-Pesa handlers remain sandbox-only; Safaricom till `3424899` is not connected.
+The rules make event details public and restrict event writes to signed-in users with a verified Google email or Firebase-verified phone. Keep attendee details and payment data out of public event documents.
+
+### Daraja sandbox checkout
+
+The public site is deployed to GitHub Pages, which cannot run serverless functions. Deploy the `netlify/functions` and `netlify/lib` code as a separate Netlify API site, then set `paymentApiBaseUrl` in `firebase-config.js` to that API site's HTTPS origin. The frontend permits Netlify origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
+
+Set these values as private environment variables on the API host. Do not put Daraja secrets in browser code, `firebase-config.js`, or Git:
+
+- `DARAJA_ENV=sandbox`
+- `DARAJA_CONSUMER_KEY`
+- `DARAJA_CONSUMER_SECRET`
+- `DARAJA_PASSKEY`
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+- `SITE_URL` (the public HTTPS URL of the API, used for the Daraja callback)
+
+The sandbox shortcode and test phone default to `174379` and `254708374149`. The backend only accepts that configured test phone. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for test prompts only; do not use it for real customer payments or treat it as ticket issuance.

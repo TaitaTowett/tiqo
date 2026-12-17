@@ -1,12 +1,14 @@
 import { createStore } from "../lib/storage.mjs";
 import { checkRateLimit } from "../lib/rate-limit.mjs";
 import {
+  corsPreflight,
   getAccessToken,
   getDarajaConfig,
   jsonResponse,
   nairobiTimestamp,
   postDarajaJson,
-  stkPassword
+  stkPassword,
+  withCors
 } from "../lib/daraja.mjs";
 
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,7 +17,7 @@ const REQUESTS_PER_IP = 60;
 const IP_WINDOW_SECONDS = 60;
 const payments = createStore("tiqo-sandbox-payments");
 
-export default async function handler(request) {
+async function handleRequest(request) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "Use GET to check sandbox payment status." }, 405);
   }
@@ -107,4 +109,9 @@ export default async function handler(request) {
     status: record.status,
     message: record.message || "Waiting for the Daraja sandbox result."
   });
+}
+
+export default async function handler(request) {
+  if (request.method === "OPTIONS") return corsPreflight(request);
+  return withCors(request, await handleRequest(request));
 }

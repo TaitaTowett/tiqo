@@ -5,7 +5,7 @@ import { setView } from "./js/router.js";
 import { startSnow } from "./js/snow.js";
 import { buildClients, getData, getEvent, replaceData } from "./js/store.js";
 import { toast } from "./js/ui.js";
-import { renderSharedEvent, updateRouteLink, updateTicketTotal } from "./js/views/event-page.js";
+import { renderSharedEvent, startTicketCheckout, updateRouteLink, updateTicketTotal } from "./js/views/event-page.js";
 import { renderAll } from "./js/views/index.js";
 import { renderEvents } from "./js/views/events.js";
 import { renderPeople } from "./js/views/people.js";
@@ -107,9 +107,7 @@ function wireEventPage() {
   document.getElementById("ticket-quantity").addEventListener("input", updateTicketTotal);
   document.getElementById("continue-ticket-checkout").addEventListener("click", () => {
     updateTicketTotal();
-    if (!document.getElementById("continue-ticket-checkout").disabled) {
-      toast("Checkout is not connected yet. No payment was taken.");
-    }
+    if (!document.getElementById("continue-ticket-checkout").disabled) startTicketCheckout();
   });
 }
 

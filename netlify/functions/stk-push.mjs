@@ -2,12 +2,14 @@ import { createStore } from "../lib/storage.mjs";
 import { checkRateLimit } from "../lib/rate-limit.mjs";
 import {
   getAccessToken,
+  corsPreflight,
   getDarajaConfig,
   jsonResponse,
   nairobiTimestamp,
   normalizePhone,
   postDarajaJson,
-  stkPassword
+  stkPassword,
+  withCors
 } from "../lib/daraja.mjs";
 
 const MAX_AMOUNT_KES = 10000000;
@@ -28,7 +30,7 @@ async function saveRecord(recordKey, record) {
   }
 }
 
-export default async function handler(request) {
+async function handleRequest(request) {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Use POST to start a sandbox checkout." }, 405);
   }
@@ -183,4 +185,9 @@ export default async function handler(request) {
     status: "pending",
     message: result.CustomerMessage || "Sandbox request accepted."
   });
+}
+
+export default async function handler(request) {
+  if (request.method === "OPTIONS") return corsPreflight(request);
+  return withCors(request, await handleRequest(request));
 }

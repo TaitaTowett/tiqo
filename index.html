@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#050708">
     <meta name="description" content="Xperienze — Life is short. Xperienze it. Discover and create events at xperienze.co.ke.">
     <title>Xperienze — Life is short. Xperienze it.</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://apis.google.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://www.google.com https://www.recaptcha.net https://apis.google.com https://accounts.google.com; frame-src https://www.google.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com https://*.firebaseapp.com">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://apis.google.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com; connect-src 'self' https://*.netlify.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://www.google.com https://www.recaptcha.net https://apis.google.com https://accounts.google.com; frame-src https://www.google.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com https://*.firebaseapp.com">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <link rel="canonical" href="https://xperienze.co.ke/">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
@@ -87,10 +87,12 @@
             <h2 class="block-title">Tickets</h2>
             <label class="field" for="ticket-quantity">Quantity</label>
             <input id="ticket-quantity" class="input" type="number" min="1" max="20" value="1" inputmode="numeric">
+            <label class="field" for="ticket-phone">M-Pesa test number</label>
+            <input id="ticket-phone" class="input" type="tel" inputmode="tel" autocomplete="tel" value="+254 708 374 149" aria-describedby="ticket-note">
             <div class="line"><span>Price per ticket</span><strong id="shared-event-price"></strong></div>
             <div class="line line-total"><span>Total</span><strong id="ticket-total"></strong></div>
-            <button id="continue-ticket-checkout" class="primary wide" type="button">Continue</button>
-            <p class="note" id="ticket-note">Demo checkout. No payment is taken.</p>
+            <button id="continue-ticket-checkout" class="primary wide" type="button">Send M-Pesa test prompt</button>
+            <p class="note" id="ticket-note" role="status" aria-live="polite">Sandbox test only. No real payment is taken. Use the test number shown.</p>
           </section>
         </div>
       </section>

@@ -13,3 +13,6 @@ export const firebaseConfig = {
 // The project's existing Firestore database ID is "default" (distinct from
 // Firestore's special "(default)" database).
 export const firestoreDatabaseId = "default";
+
+// Set this to the separate HTTPS serverless API origin when deployed.
+export const paymentApiBaseUrl = "";

@@ -16,7 +16,7 @@ export function renderEvents() {
 
   const rows = events.map((event) => h("tr", {},
     h("td", {},
-      h("span", { class: "cell-main", text: event.name }),
+      h("a", { class: "cell-main event-link", href: `?event=${encodeURIComponent(event.id)}`, text: event.name }),
       h("span", { class: "cell-meta", text: event.venue || "" })
     ),
     h("td", {},

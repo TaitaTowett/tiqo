@@ -15,6 +15,47 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
   });
 }
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://xperienze.co.ke",
+  "https://www.xperienze.co.ke",
+  "https://taitatowett.github.io"
+];
+
+function allowedOrigins() {
+  const configured = String(process.env.PAYMENT_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return new Set(configured.length ? configured : DEFAULT_ALLOWED_ORIGINS);
+}
+
+export function corsPreflight(request) {
+  const origin = request.headers.get("origin");
+  const allowed = !origin || allowedOrigins().has(origin);
+  if (!allowed) return new Response(null, { status: 403 });
+  const headers = new Headers({
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  });
+  if (origin) headers.set("Access-Control-Allow-Origin", origin);
+  return new Response(null, { status: 204, headers });
+}
+
+export function withCors(request, response) {
+  const origin = request.headers.get("origin");
+  if (!origin || !allowedOrigins().has(origin)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Vary", "Origin");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 function configError(detail) {
   console.error(`Daraja configuration error: ${detail}`);
   return new Error("Sandbox payment is not configured on this site yet.");
@@ -39,8 +80,8 @@ export function getDarajaConfig() {
   const consumerKey = process.env.DARAJA_CONSUMER_KEY;
   const consumerSecret = process.env.DARAJA_CONSUMER_SECRET;
   const passkey = process.env.DARAJA_PASSKEY;
-  const shortcode = process.env.DARAJA_SHORTCODE;
-  const allowedTestPhone = normalizePhone(process.env.DARAJA_TEST_MSISDN || "");
+  const shortcode = process.env.DARAJA_SHORTCODE || "174379";
+  const allowedTestPhone = normalizePhone(process.env.DARAJA_TEST_MSISDN || "254708374149");
   const siteUrl = process.env.SITE_URL || process.env.URL;
   const transactionType = process.env.DARAJA_TRANSACTION_TYPE || "CustomerPayBillOnline";
 

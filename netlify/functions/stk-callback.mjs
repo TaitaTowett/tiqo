@@ -1,5 +1,5 @@
 import { createStore } from "../lib/storage.mjs";
-import { jsonResponse } from "../lib/daraja.mjs";
+import { corsPreflight, jsonResponse, withCors } from "../lib/daraja.mjs";
 
 const CHECKOUT_ID_PATTERN = /^[A-Za-z0-9_-]{5,160}$/;
 const MAX_BODY_BYTES = 16 * 1024;
@@ -20,7 +20,7 @@ function readCallbackMetadata(items) {
   return metadata;
 }
 
-export default async function handler(request) {
+async function handleRequest(request) {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Use POST for Daraja callbacks." }, 405);
   }
@@ -110,4 +110,9 @@ export default async function handler(request) {
   }
 
   return accepted();
+}
+
+export default async function handler(request) {
+  if (request.method === "OPTIONS") return corsPreflight(request);
+  return withCors(request, await handleRequest(request));
 }

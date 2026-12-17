@@ -22,7 +22,7 @@ function eventRow(event) {
       h("span", { class: "row-month", text: date ? date.toLocaleDateString("en-KE", { month: "short" }).toUpperCase() : "" })
     ),
     h("div", { class: "row-main" },
-      h("span", { class: "row-title", text: event.name }),
+      h("a", { class: "row-title event-link", href: `?event=${encodeURIComponent(event.id)}`, text: event.name }),
       h("span", { class: "row-meta", text: [event.venue, event.time].filter(Boolean).join(" · ") })
     ),
     h("div", { class: "row-end" },
