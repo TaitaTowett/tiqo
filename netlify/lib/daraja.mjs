@@ -81,7 +81,7 @@ export function getDarajaConfig() {
   const consumerSecret = process.env.DARAJA_CONSUMER_SECRET;
   const passkey = process.env.DARAJA_PASSKEY;
   const shortcode = process.env.DARAJA_SHORTCODE || "174379";
-  const allowedTestPhone = normalizePhone(process.env.DARAJA_TEST_MSISDN || "254708374149");
+  const allowedTestPhone = normalizePhone(process.env.DARAJA_TEST_MSISDN || "");
   const siteUrl = process.env.SITE_URL || process.env.URL;
   const transactionType = process.env.DARAJA_TRANSACTION_TYPE || "CustomerPayBillOnline";
 

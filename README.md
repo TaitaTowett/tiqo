@@ -34,8 +34,9 @@ Set these values as private environment variables on the API host. Do not put Da
 - `DARAJA_CONSUMER_KEY`
 - `DARAJA_CONSUMER_SECRET`
 - `DARAJA_PASSKEY`
+- `DARAJA_TEST_MSISDN`
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 - `SITE_URL` (the public HTTPS URL of the API, used for the Daraja callback)
 
-The sandbox shortcode and test phone default to `174379` and `254708374149`. The test phone is server-side and is not shown to checkout users. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for simulated test payments only; do not use it for real customer payments or treat it as ticket issuance.
+The sandbox shortcode defaults to `174379`. The test phone must be configured privately in `DARAJA_TEST_MSISDN`; it is never shown to checkout users. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for simulated test payments only; do not use it for real customer payments or treat it as ticket issuance.
