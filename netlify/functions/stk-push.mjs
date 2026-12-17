@@ -89,9 +89,6 @@ async function handleRequest(request) {
     return jsonResponse({ error: error.message }, 503);
   }
   const destinationPhone = requestedPhone || config.allowedTestPhone;
-  if (destinationPhone !== config.allowedTestPhone) {
-    return jsonResponse({ error: "The sandbox payment request could not be completed." }, 400);
-  }
 
   const recordKey = `request:${requestId}`;
   let record;

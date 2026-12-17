@@ -74,14 +74,15 @@ export function renderSharedEvent(eventId) {
 export function updateTicketTotal() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
+  const phone = document.getElementById("payment-phone");
   const checkout = document.getElementById("continue-ticket-checkout");
-  if (!event || !quantity) return;
+  if (!event || !quantity || !phone) return;
 
   const count = Number(quantity.value);
   const max = Number(quantity.max) || 1;
   const valid = Number.isSafeInteger(count) && count >= 1 && count <= max;
   text("ticket-total", valid ? money(Number(event.price) * count) : "—");
-  checkout.disabled = !valid || remainingTickets(event) < count;
+  checkout.disabled = !valid || !phone.value.trim() || remainingTickets(event) < count;
 }
 
 export function updateRouteLink() {
@@ -113,14 +114,22 @@ async function waitForPayment(requestId) {
 export async function startTicketCheckout() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
+  const phone = document.getElementById("payment-phone");
   const button = document.getElementById("continue-ticket-checkout");
   const note = document.getElementById("ticket-note");
-  if (!event || !quantity || !button || !note || checkoutBusy) return;
+  if (!event || !quantity || !phone || !button || !note || checkoutBusy) return;
 
   const count = Number(quantity.value);
+  const phoneValue = phone.value.trim();
+  const normalizedPhone = phoneValue.replace(/[\s()-]/g, "").replace(/^\+/, "").replace(/^0/, "254");
   const amount = Number(event.price) * count;
   if (!Number.isSafeInteger(count) || count < 1 || count > 20 || !Number.isSafeInteger(amount) || amount < 1) {
     note.textContent = "Check the ticket quantity and total, then try again.";
+    return;
+  }
+  if (!/^254[17]\d{8}$/.test(normalizedPhone)) {
+    note.textContent = "Enter a valid Kenyan M-Pesa phone number.";
+    phone.focus();
     return;
   }
   if (!paymentApiBaseUrl) {
@@ -142,6 +151,7 @@ export async function startTicketCheckout() {
         requestId: activePaymentRequestId,
         amount,
         quantity: count,
+        phone: phoneValue,
         eventName: event.name
       })
     });

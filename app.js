@@ -105,6 +105,7 @@ function wireRowActions() {
 function wireEventPage() {
   document.getElementById("route-origin").addEventListener("input", updateRouteLink);
   document.getElementById("ticket-quantity").addEventListener("input", updateTicketTotal);
+  document.getElementById("payment-phone").addEventListener("input", updateTicketTotal);
   document.getElementById("continue-ticket-checkout").addEventListener("click", () => {
     updateTicketTotal();
     if (!document.getElementById("continue-ticket-checkout").disabled) startTicketCheckout();
