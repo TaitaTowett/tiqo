@@ -26,7 +26,7 @@ The rules make event details public and restrict event writes to signed-in users
 
 ### Daraja sandbox checkout
 
-The public site is deployed to GitHub Pages, which cannot run serverless functions. Deploy the `netlify/functions` and `netlify/lib` code as a separate Netlify API site, then set `paymentApiBaseUrl` in `firebase-config.js` to that API site's HTTPS origin. The frontend permits Netlify origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
+The public site is deployed to GitHub Pages, which cannot run serverless functions. The separate Netlify API origin is `https://tiqo-4tep.netlify.app`; `paymentApiBaseUrl` in `firebase-config.js` points there. The frontend permits Netlify origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
 
 Set these values as private environment variables on the API host. Do not put Daraja secrets in browser code, `firebase-config.js`, or Git:
 
