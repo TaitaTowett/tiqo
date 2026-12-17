@@ -4,8 +4,10 @@ export const firebaseConfig = {
   apiKey: "AIzaSyCfybJTbWy9x2QM1Vi2GqPRqc9L9mNk_iI",
   authDomain: "xperienze-t.firebaseapp.com",
   projectId: "xperienze-t",
+  storageBucket: "xperienze-t.firebasestorage.app",
+  messagingSenderId: "582330911790",
   appId: "1:582330911790:web:ccbee8db572fcc5f0c23bf",
-  messagingSenderId: "582330911790"
+  measurementId: "G-XSW8PEMMVV"
 };
 
 // The project's existing Firestore database ID is "default" (distinct from

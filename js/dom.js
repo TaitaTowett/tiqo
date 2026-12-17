@@ -21,7 +21,8 @@ export function h(tag, attrs = {}, ...children) {
 }
 
 export function append(parent, children) {
-  for (const child of children.flat(Infinity)) {
+  const list = Array.isArray(children) ? children : [children];
+  for (const child of list.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
     parent.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
