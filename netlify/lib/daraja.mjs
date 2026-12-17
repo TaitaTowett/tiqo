@@ -141,9 +141,21 @@ export async function getAccessToken(config) {
       signal: AbortSignal.timeout(15000)
     }
   );
-  const result = await response.json();
+  const rawResponse = await response.text();
+  let result;
+  try {
+    result = JSON.parse(rawResponse);
+  } catch {
+    console.error("Daraja sandbox OAuth returned a non-JSON response", {
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      responseBytes: rawResponse.length
+    });
+    throw new Error("Daraja sandbox authentication failed. Please try again later.");
+  }
   if (!response.ok || typeof result.access_token !== "string") {
-    throw new Error("Daraja sandbox authentication failed. Check the server-side sandbox credentials.");
+    console.error("Daraja sandbox OAuth rejected the credentials", { status: response.status });
+    throw new Error("Daraja sandbox authentication failed. Please try again later.");
   }
 
   const expiresIn = Number(result.expires_in) || 300;
