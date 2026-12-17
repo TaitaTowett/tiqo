@@ -1,0 +1,9 @@
+{
+  "buildCommand": "mkdir -p public && cp index.html styles.css app.js logo.svg firebase-config.js public/ && cp -r js public/",
+  "outputDirectory": "public",
+  "functions": {
+    "api/**/*.mjs": {
+      "maxDuration": 60
+    }
+  }
+}

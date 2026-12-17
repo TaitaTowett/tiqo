@@ -15,4 +15,4 @@ export const firebaseConfig = {
 export const firestoreDatabaseId = "default";
 
 // Set this to the separate HTTPS serverless API origin when deployed.
-export const paymentApiBaseUrl = "https://tiqo-4tep.netlify.app";
+export const paymentApiBaseUrl = "https://tiqo-api.vercel.app";

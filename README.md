@@ -26,7 +26,7 @@ The rules make event details public and restrict event writes to signed-in users
 
 ### Daraja sandbox checkout
 
-The public site is deployed to GitHub Pages, which cannot run serverless functions. The separate Netlify API origin is `https://tiqo-4tep.netlify.app`; `paymentApiBaseUrl` in `firebase-config.js` points there. The frontend permits Netlify origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
+The public site is deployed to GitHub Pages, which cannot run serverless functions. The API functions in `api/` are deployed to Vercel at `https://tiqo-api.vercel.app`, and `paymentApiBaseUrl` in `firebase-config.js` points there. The frontend permits Vercel origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
 
 Set these values as private environment variables on the API host. Do not put Daraja secrets in browser code, `firebase-config.js`, or Git:
 
@@ -38,4 +38,4 @@ Set these values as private environment variables on the API host. Do not put Da
 - `UPSTASH_REDIS_REST_TOKEN`
 - `SITE_URL` (the public HTTPS URL of the API, used for the Daraja callback)
 
-The sandbox shortcode and test phone default to `174379` and `254708374149`. The backend only accepts that configured test phone. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for test prompts only; do not use it for real customer payments or treat it as ticket issuance.
+The sandbox shortcode and test phone default to `174379` and `254708374149`. The test phone is server-side and is not shown to checkout users. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for simulated test payments only; do not use it for real customer payments or treat it as ticket issuance.

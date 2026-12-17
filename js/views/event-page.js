@@ -1,5 +1,5 @@
 import { text } from "../dom.js";
-import { dateLabel, money, normalizeE164Phone, number } from "../format.js";
+import { dateLabel, money, number } from "../format.js";
 import { eventTickets, getEvent } from "../store.js";
 import { paymentApiBaseUrl } from "../../firebase-config.js";
 
@@ -64,12 +64,11 @@ export function renderSharedEvent(eventId) {
   text("shared-event-price", money(event.price));
   quantity.max = String(Math.max(1, Math.min(20, remaining)));
   quantity.value = "1";
-  checkout.textContent = remaining > 0 ? "Continue" : "Sold out";
   checkout.disabled = remaining < 1;
   note.textContent = remaining > 0
-    ? `Sandbox test only. No real payment is taken. Use the test number shown. Up to ${number(Math.min(20, remaining))} tickets per order.`
+    ? `Daraja sandbox checkout. Payments are simulated; no real money is taken. Up to ${number(Math.min(20, remaining))} tickets per order.`
     : "This event is sold out.";
-  checkout.textContent = remaining > 0 ? "Send M-Pesa test prompt" : "Sold out";
+  checkout.textContent = remaining > 0 ? "Pay with M-Pesa" : "Sold out";
   updateRouteLink();
   updateTicketTotal();
 }
@@ -116,17 +115,12 @@ async function waitForPayment(requestId) {
 export async function startTicketCheckout() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
-  const phone = normalizeE164Phone(document.getElementById("ticket-phone").value);
   const button = document.getElementById("continue-ticket-checkout");
   const note = document.getElementById("ticket-note");
   if (!event || !quantity || !button || !note || checkoutBusy) return;
 
   const count = Number(quantity.value);
   const amount = Number(event.price) * count;
-  if (!phone) {
-    note.textContent = "Enter a valid phone number with country code.";
-    return;
-  }
   if (!Number.isSafeInteger(count) || count < 1 || count > 20 || !Number.isSafeInteger(amount) || amount < 1) {
     note.textContent = "Check the ticket quantity and total, then try again.";
     return;
@@ -138,8 +132,8 @@ export async function startTicketCheckout() {
 
   checkoutBusy = true;
   button.disabled = true;
-  button.textContent = "Starting sandbox checkout…";
-  note.textContent = "Sending a test request. No real payment will be taken.";
+  button.textContent = "Connecting to Daraja…";
+  note.textContent = "Sending your sandbox payment request. No real money is taken.";
   activePaymentRequestId ||= crypto.randomUUID();
 
   try {
@@ -148,7 +142,6 @@ export async function startTicketCheckout() {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         requestId: activePaymentRequestId,
-        phone,
         amount,
         quantity: count,
         eventName: event.name
@@ -161,12 +154,12 @@ export async function startTicketCheckout() {
       return;
     }
     if (result.status === "pending" || result.status === "unknown" || result.status === "submitting") {
-      note.textContent = result.message || "Test request sent. Check your phone for the M-Pesa prompt.";
+      note.textContent = result.message || "Sandbox request sent. Follow the payment prompt if one appears.";
       const final = await waitForPayment(activePaymentRequestId);
       note.textContent = final.message;
       if (final.status !== "pending") activePaymentRequestId = null;
     } else {
-      note.textContent = result.message || "Sandbox request received. Check your phone for the M-Pesa prompt.";
+      note.textContent = result.message || "Sandbox request received. Follow the payment prompt if one appears.";
     }
   } catch (error) {
     if ([400, 409, 429, 502].includes(error.status)) activePaymentRequestId = null;
@@ -176,6 +169,6 @@ export async function startTicketCheckout() {
   } finally {
     checkoutBusy = false;
     button.disabled = false;
-    button.textContent = "Send M-Pesa test prompt";
+    button.textContent = "Pay with M-Pesa";
   }
 }

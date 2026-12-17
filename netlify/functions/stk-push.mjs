@@ -62,7 +62,8 @@ async function handleRequest(request) {
     return jsonResponse({ error: "Request body must be a JSON object." }, 400);
   }
 
-  const phone = normalizePhone(input.phone);
+  const phoneProvided = typeof input.phone === "string" && input.phone.trim() !== "";
+  const requestedPhone = phoneProvided ? normalizePhone(input.phone) : null;
   const amount = Number(input.amount);
   const quantity = Number(input.quantity);
   const eventName = typeof input.eventName === "string" ? input.eventName.trim().slice(0, 70) : "";
@@ -71,7 +72,7 @@ async function handleRequest(request) {
   if (!REQUEST_ID_PATTERN.test(requestId)) {
     return jsonResponse({ error: "Invalid checkout request. Refresh the event page and try again." }, 400);
   }
-  if (!phone) {
+  if (phoneProvided && !requestedPhone) {
     return jsonResponse({ error: "Enter a valid Kenyan mobile number." }, 400);
   }
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_AMOUNT_KES) {
@@ -87,8 +88,9 @@ async function handleRequest(request) {
   } catch (error) {
     return jsonResponse({ error: error.message }, 503);
   }
-  if (phone !== config.allowedTestPhone) {
-    return jsonResponse({ error: "Use the Daraja sandbox test phone configured for this site." }, 400);
+  const destinationPhone = requestedPhone || config.allowedTestPhone;
+  if (destinationPhone !== config.allowedTestPhone) {
+    return jsonResponse({ error: "The sandbox payment request could not be completed." }, 400);
   }
 
   const recordKey = `request:${requestId}`;
@@ -140,9 +142,9 @@ async function handleRequest(request) {
       Timestamp: timestamp,
       TransactionType: config.transactionType,
       Amount: amount,
-      PartyA: phone,
+      PartyA: destinationPhone,
       PartyB: config.shortcode,
-      PhoneNumber: phone,
+      PhoneNumber: destinationPhone,
       CallBackURL: config.callbackUrl,
       AccountReference: "XPERIENZE",
       TransactionDesc: "Event tickets"
