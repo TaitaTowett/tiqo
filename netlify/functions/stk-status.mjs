@@ -1,4 +1,5 @@
 import { createStore } from "../lib/storage.mjs";
+import { checkRateLimit } from "../lib/rate-limit.mjs";
 import {
   getAccessToken,
   getDarajaConfig,
@@ -10,11 +11,30 @@ import {
 
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_STATUS_CHECKS = 20;
+const REQUESTS_PER_IP = 60;
+const IP_WINDOW_SECONDS = 60;
 const payments = createStore("tiqo-sandbox-payments");
 
 export default async function handler(request) {
   if (request.method !== "GET") {
     return jsonResponse({ error: "Use GET to check sandbox payment status." }, 405);
+  }
+
+  try {
+    const limit = await checkRateLimit(request, {
+      name: "stk-status",
+      limit: REQUESTS_PER_IP,
+      windowSeconds: IP_WINDOW_SECONDS
+    });
+    if (!limit.allowed) {
+      return jsonResponse(
+        { error: "Too many status checks from this connection. Try again shortly." },
+        429,
+        { "Retry-After": String(limit.retryAfterSeconds) }
+      );
+    }
+  } catch (error) {
+    return jsonResponse({ error: "Could not safely check the request rate. Try again shortly." }, 503);
   }
 
   const requestId = new URL(request.url).searchParams.get("requestId") || "";

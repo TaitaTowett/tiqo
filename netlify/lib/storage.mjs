@@ -1,8 +1,16 @@
 import { Redis } from "@upstash/redis";
 
+const INCREMENT_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+`;
+
 let redisClient;
 
-function getRedis() {
+export function getRedis() {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
@@ -35,6 +43,20 @@ export function createStore(namespace) {
         ? await redis.set(storageKey, serialized, redisOptions)
         : await redis.set(storageKey, serialized);
       return { modified: result === "OK" };
+    },
+
+    async remove(key) {
+      return getRedis().del(`${namespace}:${key}`);
     }
   };
+}
+
+/**
+ * Atomic fixed-window counter. Returns how many hits the bucket has seen
+ * inside the current window (the first hit sets the expiry).
+ */
+export async function incrementWindow(bucket, windowSeconds) {
+  const count = await getRedis().eval(INCREMENT_SCRIPT, [bucket], [String(windowSeconds)]);
+  const hits = Number(count);
+  return Number.isFinite(hits) ? hits : 0;
 }

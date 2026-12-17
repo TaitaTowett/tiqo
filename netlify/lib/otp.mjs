@@ -8,20 +8,27 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 const HOURLY_SEND_LIMIT = 5;
 const MAX_VERIFY_ATTEMPTS = 5;
 
-export function otpResponse(body, status = 200) {
+export function otpResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Cache-Control": "no-store",
-      "Content-Type": "application/json; charset=utf-8"
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders
     }
   });
+}
+
+function otpConfigError(detail) {
+  console.error(`OTP configuration error: ${detail}`);
+  return new Error("Phone verification is not configured on this site yet.");
 }
 
 export function getOtpConfig(requireSms = false) {
   const hashSecret = process.env.OTP_HASH_SECRET;
   if (!hashSecret || hashSecret.length < 32) {
-    throw new Error("OTP_HASH_SECRET must be set to a random secret of at least 32 characters.");
+    throw otpConfigError("OTP_HASH_SECRET must be a random secret of at least 32 characters.");
   }
   if (!requireSms) return { hashSecret };
 
@@ -29,7 +36,7 @@ export function getOtpConfig(requireSms = false) {
   const username = process.env.AFRICASTALKING_USERNAME;
   const apiKey = process.env.AFRICASTALKING_API_KEY;
   if (environment !== "sandbox" || username !== "sandbox" || !apiKey) {
-    throw new Error("Configure Africa's Talking sandbox credentials in Netlify environment variables.");
+    throw otpConfigError("Africa's Talking sandbox credentials are missing.");
   }
   return { hashSecret, username, apiKey };
 }

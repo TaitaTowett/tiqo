@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101018">
+    <meta name="theme-color" content="#050708">
     <meta name="description" content="Xperienze — Life is short. Xperienze it. Discover and create events at xperienze.co.ke.">
     <title>Xperienze — Life is short. Xperienze it.</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://apis.google.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://www.google.com https://www.recaptcha.net https://apis.google.com https://accounts.google.com; frame-src https://www.google.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com https://*.firebaseapp.com">
@@ -12,87 +12,284 @@
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <div class="workspace">
-      <aside class="sidebar">
-        <a class="brand" href="./" aria-label="Xperienze home"><img src="./logo.svg" alt="" width="36" height="36"><span>Xperienze<span class="brand-dot">.</span></span></a>
-        <div class="venue-switcher"><span class="venue-mark">XE</span><span class="venue-copy"><strong>Nairobi Events</strong><small>Demo workspace</small></span><span class="chevron">⌄</span></div>
-        <p class="nav-caption">WORKSPACE</p>
-        <nav class="side-nav" aria-label="Workspace navigation">
-          <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
-          <button class="nav-item" data-view="events"><span>✳</span>Events <b id="nav-event-count">3</b></button>
-          <button class="nav-item" data-view="transactions"><span>↗</span>Transactions</button>
-          <button class="nav-item" data-view="clients"><span>♙</span>Clients</button>
-          <button class="nav-item" data-view="pos"><span>▦</span>Payments</button>
-        </nav>
-      </aside>
-
-      <main class="main-area">
-        <header class="topbar"><div class="breadcrumbs"><span>Xperienze</span><span class="slash">/</span><strong id="breadcrumb-current">Overview</strong></div><div class="top-actions"><span class="demo-pill"><i></i> DEMO</span><button id="organizer-auth-button" class="button button-secondary auth-top-button" type="button">Organizer sign in</button></div></header>
-        <div class="content-wrap">
-          <section class="page active" id="view-overview">
-            <div class="page-heading"><div><p class="eyebrow"><span id="workspace-date"></span> <span>·</span> NAIROBI, KENYA</p><h1>Life is short.<br>Xperienze it.</h1></div><div class="heading-actions"><button class="button button-primary" data-open-view="events">＋ Create event</button></div></div>
-            <div class="metric-grid">
-              <article class="metric-card metric-feature"><span class="metric-label">Gross sales</span><strong id="metric-gross">KES 148,500</strong></article>
-              <article class="metric-card"><span class="metric-label">Tickets sold</span><strong id="metric-tickets">286</strong></article>
-              <article class="metric-card"><span class="metric-label">Attendees</span><strong id="metric-clients">193</strong></article>
-              <article class="metric-card"><span class="metric-label">Events</span><strong id="metric-events">3</strong></article>
-            </div>
-            <div class="content-grid">
-              <section class="panel event-panel"><div class="panel-heading"><div><p class="eyebrow">WHAT'S COMING UP</p><h2>Live events</h2></div><button class="text-button" data-open-view="events">All events <span>→</span></button></div><div id="overview-event-list" class="compact-list"></div></section>
-              <section class="panel sales-panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div><button class="text-button" data-open-view="transactions">View all <span>→</span></button></div><div id="overview-transaction-list" class="activity-list"></div></section>
-            </div>
-            <p class="preview-disclaimer">Demo workspace · Changes are saved in this browser.</p>
-          </section>
-
-          <section class="page shared-event-page" id="view-public-event" aria-live="polite">
-            <div class="page-heading"><div><p class="eyebrow">XPERIENZE EVENT</p><h1 id="shared-event-name">Event details</h1><p class="subheading" id="shared-event-meta"></p></div><button class="button button-secondary" data-open-view="events">Back to events</button></div>
-            <div class="shared-event-grid">
-              <section class="panel shared-event-info"><p class="eyebrow" id="shared-event-category"></p><h2>Where it’s happening</h2><p id="shared-event-venue"></p><label class="origin-label" for="route-origin">Your starting point</label><input id="route-origin" class="route-origin" type="text" maxlength="160" autocomplete="street-address" placeholder="Enter an address, area or landmark"><a id="route-directions" class="button button-primary map-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Get directions in Google Maps ↗</a></section>
-              <section class="panel ticket-panel"><p class="eyebrow">TICKETS</p><label for="ticket-quantity">Number of tickets</label><input id="ticket-quantity" type="number" min="1" max="20" value="1" inputmode="numeric"><p class="ticket-price-line"><span>Price per ticket</span><strong id="shared-event-price"></strong></p><p class="ticket-price-line ticket-total-line"><span>Total</span><strong id="ticket-total"></strong></p><button id="continue-ticket-checkout" type="button" class="button button-primary">Continue</button><p class="ticket-demo-note">Demo checkout · No payment will be taken.</p></section>
-            </div>
-          </section>
-
-          <section class="page" id="view-events">
-            <div class="page-heading"><div><p class="eyebrow">YOUR LINE-UP</p><h1>Events</h1><p class="subheading">Create events and track ticket sales.</p></div><button class="button button-primary" id="create-event-button">＋ Create event</button></div>
-            <div class="filter-row"><div class="filter-tabs"><button class="filter-tab active">All events <span id="event-total">3</span></button></div><label class="search-control"><span>⌕</span><input id="event-filter" type="search" placeholder="Search events"></label></div>
-            <div class="table-panel"><table><thead><tr><th>EVENT</th><th>TYPE</th><th>DATE</th><th>STATUS</th><th>TICKETS SOLD</th><th>GROSS SALES</th><th></th></tr></thead><tbody id="events-table"></tbody></table></div>
-            <div class="section-foot"><span>Event links are shareable and can be scanned at your door.</span><span class="live-link"><i></i> Preview data</span></div>
-          </section>
-
-          <section class="page" id="view-transactions">
-            <div class="page-heading"><div><p class="eyebrow">THE MONEY TRAIL</p><h1>Transactions</h1><p class="subheading">Every ticket sale, all in one view.</p></div><div class="heading-actions"><button class="button button-secondary" id="export-transactions">↓ Export CSV</button><button class="button button-primary" id="record-sale">＋ Record POS sale</button></div></div>
-            <div class="summary-strip"><div><small>GROSS VOLUME</small><strong id="transaction-volume">KES 148,500</strong></div><div><small>TRANSACTIONS</small><strong id="transaction-total">6</strong></div><div><small>ONLINE CHECKOUT</small><strong>KES 96,500</strong></div><div><small>POINT OF SALE</small><strong id="pos-volume">KES 52,000</strong></div></div>
-            <div class="filter-row"><div class="filter-tabs"><button class="filter-tab active" data-transaction-filter="all">All <span id="all-transactions-count">6</span></button><button class="filter-tab" data-transaction-filter="online">Online</button><button class="filter-tab" data-transaction-filter="pos">POS</button></div><label class="search-control"><span>⌕</span><input id="transaction-search" type="search" placeholder="Search client, event or reference"></label></div>
-            <div class="table-panel"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>EVENT</th><th>CHANNEL</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody id="transactions-table"></tbody></table></div>
-            <p class="preview-disclaimer"><strong>Ledger preview.</strong> Production transactions must be verified server-side against payment and POS provider callbacks before tickets are issued.</p>
-          </section>
-
-          <section class="page" id="view-clients">
-            <div class="page-heading"><div><p class="eyebrow">ATTENDEES</p><h1>Attendees</h1><p class="subheading">Names and past event visits.</p></div><button class="button button-secondary" id="export-clients">↓ Export list</button></div>
-            <div class="filter-row"><div><h2 class="table-title">All attendees <span id="client-total">193</span></h2></div><label class="search-control"><span>⌕</span><input id="client-search" type="search" placeholder="Search name or phone"></label></div>
-            <div class="table-panel"><table><thead><tr><th>CLIENT</th><th>PHONE</th><th>FIRST SEEN</th><th>VISITS</th><th>TOTAL SPEND</th><th>LAST PURCHASE</th></tr></thead><tbody id="clients-table"></tbody></table></div>
-            <p class="privacy-note">Client contact details belong to your venue. The production service should use role access, consent controls and secure storage.</p>
-          </section>
-
-          <section class="page" id="view-pos">
-            <div class="page-heading"><div><p class="eyebrow">PAYMENT SETUP</p><h1>Payment connections</h1><p class="subheading">Payment connections for event organizers.</p></div><button class="button button-primary" id="request-pos">＋ Add a connection</button></div>
-            <div class="pos-callout"><div class="callout-icon">↗</div><div><h2>Payment connections</h2><p>Connect a provider to accept ticket payments and manage organizer settlements.</p></div></div>
-            <div class="panel-heading pos-section-heading"><div><h2>Connected services</h2></div></div>
-            <div id="pos-list" class="pos-grid"></div>
-            <p class="preview-disclaimer">Demo only · No payments are processed.</p>
-          </section>
-        </div>
-      </main>
+    <div class="sky" aria-hidden="true">
+      <div class="sky-glow"></div>
+      <canvas id="snow"></canvas>
+      <div class="sky-drift"></div>
     </div>
 
-    <dialog id="event-dialog" class="modal"><form method="dialog" id="event-form"><div class="modal-head"><div><p class="eyebrow">YOUR NEXT EVENT</p><h2>Create an event</h2></div><button class="close-button" value="cancel" aria-label="Close">×</button></div><label>Event name<input name="name" required maxlength="80" placeholder="e.g. Nairobi Design Week"></label><div class="form-pair"><label>Event type<select name="category"><option>Conference</option><option>Concert</option><option>Festival</option><option>Sports</option><option>Class</option><option>Community</option><option>Food &amp; drink</option><option>Other</option></select></label><label>Date<input name="date" type="date" required></label></div><div class="form-pair"><label>Start time<input name="time" type="time" value="09:00" required></label><label>Ticket price (KES)<input name="price" type="number" min="0" max="10000000" step="50" value="1500" required></label></div><div class="form-pair"><label>Capacity<input name="capacity" type="number" min="1" max="20000" value="200" required></label><label>Venue address<input name="venue" maxlength="160" required placeholder="Venue, street and town"></label></div><div class="modal-actions"><button class="button button-secondary" value="cancel">Cancel</button><button class="button button-primary" id="save-event" value="default">Create event</button></div></form></dialog>
-    <dialog id="organizer-auth-dialog" class="modal"><div class="modal-head"><div><p class="eyebrow">ORGANIZER ACCOUNT</p><h2>Sign in to create events</h2></div><button class="close-button" id="close-auth-dialog" type="button" aria-label="Close">×</button></div><button id="google-sign-in" type="button" class="button button-secondary auth-provider-button">Continue with Google</button><div class="auth-divider"><span>or verify your phone</span></div><label class="auth-label" for="organizer-phone">Phone number</label><div class="phone-entry"><input id="organizer-phone" type="tel" autocomplete="tel" placeholder="+254 7xx xxx xxx"><button id="send-phone-code" type="button" class="button button-primary">Send code</button></div><div id="phone-recaptcha"></div><div id="phone-code-field" hidden><label class="auth-label" for="organizer-code">Verification code</label><div class="phone-entry"><input id="organizer-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit code"><button id="confirm-phone-code" type="button" class="button button-primary">Verify</button></div></div><p id="auth-status" class="auth-status" role="status" aria-live="polite">Sign in with Google or verify your phone to create an event.</p><p class="auth-footnote">Phone sign-in uses SMS verification. Standard messaging rates may apply.</p></dialog>
-    <dialog id="sale-dialog" class="modal"><form method="dialog" id="sale-form"><div class="modal-head"><div><p class="eyebrow">IN-VENUE CHECKOUT</p><h2>Record a POS sale</h2></div><button class="close-button" value="cancel" aria-label="Close">×</button></div><label>Event<select name="event" id="sale-event" required></select></label><label>Client phone<input name="phone" type="tel" placeholder="+254 712 345 678" required></label><div class="form-pair"><label>Tickets<input name="quantity" type="number" min="1" max="20" value="1" required></label><label>Payment method<select name="method"><option>M-Pesa</option><option>Card</option><option>Cash</option></select></label></div><label>Client name <span class="optional">optional</span><input name="name" placeholder="Name for the ticket record"></label><p class="modal-hint">This demo records the sale in this browser only. It does not charge a payment method.</p><div class="modal-actions"><button class="button button-secondary" value="cancel">Cancel</button><button class="button button-primary" id="save-sale" value="default">Record demo sale</button></div></form></dialog>
-    <dialog id="pos-dialog" class="modal"><form method="dialog" id="pos-form"><div class="modal-head"><div><p class="eyebrow">VENUE INTEGRATION</p><h2>Add a POS system</h2></div><button class="close-button" value="cancel" aria-label="Close">×</button></div><label>Provider<input name="provider" required placeholder="e.g. Lightspeed, Square, custom POS"></label><label>Connection name<input name="name" required placeholder="e.g. Main bar till"></label><label>Integration contact<input name="contact" type="email" placeholder="tech@yourvenue.co.ke"></label><p class="modal-hint">A setup request will be saved to this demo workspace. Secure API keys and live data sync need a deployed backend.</p><div class="modal-actions"><button class="button button-secondary" value="cancel">Cancel</button><button class="button button-primary" id="save-pos" value="default">Save setup request</button></div></form></dialog>
+    <header class="nav">
+      <a class="brand" href="./" aria-label="Xperienze home">
+        <img src="./logo.svg" alt="" width="30" height="30">
+        <span>Xperienze</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <button class="nav-link active" type="button" data-view="overview">Overview</button>
+        <button class="nav-link" type="button" data-view="events">Events</button>
+        <button class="nav-link" type="button" data-view="transactions">Sales</button>
+        <button class="nav-link" type="button" data-view="clients">People</button>
+        <button class="nav-link" type="button" data-view="pos">Payments</button>
+      </nav>
+      <button id="organizer-auth-button" class="ghost auth-button" type="button">Organizer sign in</button>
+    </header>
+
+    <main class="stage">
+      <section class="page active" id="view-overview">
+        <p class="kicker" id="workspace-date"></p>
+        <h1 class="display">Life is short.<br>Xperienze it.</h1>
+
+        <div class="stats">
+          <div class="stat stat-lead"><span class="stat-label">Gross sales</span><strong id="metric-gross">—</strong></div>
+          <div class="stat"><span class="stat-label">Tickets</span><strong id="metric-tickets">—</strong></div>
+          <div class="stat"><span class="stat-label">Attendees</span><strong id="metric-clients">—</strong></div>
+          <div class="stat"><span class="stat-label">Events</span><strong id="metric-events">—</strong></div>
+        </div>
+
+        <section class="block">
+          <header class="block-head">
+            <h2>Up next</h2>
+            <button class="link" type="button" data-open-view="events">All events</button>
+          </header>
+          <div id="overview-events" class="rows"></div>
+        </section>
+
+        <section class="block">
+          <header class="block-head">
+            <h2>Latest sales</h2>
+            <button class="link" type="button" data-open-view="transactions">All sales</button>
+          </header>
+          <div id="overview-sales" class="rows"></div>
+        </section>
+      </section>
+
+      <section class="page" id="view-public-event" aria-live="polite">
+        <header class="page-head">
+          <div>
+            <p class="kicker" id="shared-event-category"></p>
+            <h1 class="title" id="shared-event-name">Event</h1>
+            <p class="lead" id="shared-event-meta"></p>
+          </div>
+          <button class="ghost" type="button" data-open-view="events">Back</button>
+        </header>
+        <div class="event-layout">
+          <section class="block">
+            <h2 class="block-title">Directions</h2>
+            <p class="venue" id="shared-event-venue"></p>
+            <label class="field" for="route-origin">Starting point</label>
+            <input id="route-origin" class="input" type="text" maxlength="160" autocomplete="street-address" placeholder="Address, area or landmark">
+            <a id="route-directions" class="primary wide" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+          </section>
+          <section class="block">
+            <h2 class="block-title">Tickets</h2>
+            <label class="field" for="ticket-quantity">Quantity</label>
+            <input id="ticket-quantity" class="input" type="number" min="1" max="20" value="1" inputmode="numeric">
+            <div class="line"><span>Price per ticket</span><strong id="shared-event-price"></strong></div>
+            <div class="line line-total"><span>Total</span><strong id="ticket-total"></strong></div>
+            <button id="continue-ticket-checkout" class="primary wide" type="button">Continue</button>
+            <p class="note" id="ticket-note">Demo checkout. No payment is taken.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" id="view-events">
+        <header class="page-head">
+          <div>
+            <p class="kicker">Line-up</p>
+            <h1 class="title">Events</h1>
+          </div>
+          <button class="primary" id="create-event-button" type="button">New event</button>
+        </header>
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg>
+            <input id="event-filter" type="search" placeholder="Search events" aria-label="Search events">
+          </label>
+          <span class="count"><span id="event-total">0</span> events</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Event</th><th>Date</th><th class="num">Sold</th><th class="num">Sales</th><th></th></tr>
+            </thead>
+            <tbody id="events-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" id="view-transactions">
+        <header class="page-head">
+          <div>
+            <p class="kicker">Money in</p>
+            <h1 class="title">Sales</h1>
+          </div>
+          <div class="actions">
+            <button class="ghost" id="export-transactions" type="button">Export</button>
+            <button class="primary" id="record-sale" type="button">Record sale</button>
+          </div>
+        </header>
+        <div class="stats stats-compact">
+          <div class="stat"><span class="stat-label">Volume</span><strong id="sales-volume">—</strong></div>
+          <div class="stat"><span class="stat-label">Point of sale</span><strong id="sales-pos">—</strong></div>
+        </div>
+        <div class="toolbar">
+          <div class="pills" role="group" aria-label="Filter by channel">
+            <button class="pill active" type="button" data-transaction-filter="all">All</button>
+            <button class="pill" type="button" data-transaction-filter="online">Online</button>
+            <button class="pill" type="button" data-transaction-filter="pos">POS</button>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg>
+            <input id="transaction-search" type="search" placeholder="Search reference or client" aria-label="Search sales">
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Reference</th><th>Client</th><th>Event</th><th>Channel</th><th class="num">Amount</th></tr>
+            </thead>
+            <tbody id="transactions-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" id="view-clients">
+        <header class="page-head">
+          <div>
+            <p class="kicker">Audience</p>
+            <h1 class="title">People</h1>
+          </div>
+          <button class="ghost" id="export-clients" type="button">Export</button>
+        </header>
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg>
+            <input id="client-search" type="search" placeholder="Search name or phone" aria-label="Search people">
+          </label>
+          <span class="count"><span id="client-total">0</span> attendees</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Attendee</th><th>Phone</th><th class="num">Visits</th><th class="num">Spend</th><th>Last</th></tr>
+            </thead>
+            <tbody id="clients-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" id="view-pos">
+        <header class="page-head">
+          <div>
+            <p class="kicker">Settlement</p>
+            <h1 class="title">Payments</h1>
+          </div>
+          <button class="primary" id="request-pos" type="button">Add connection</button>
+        </header>
+        <p class="lead">Connect a point of sale to take ticket payments at the door.</p>
+        <div id="payments-list" class="pay-list"></div>
+      </section>
+
+      <footer class="foot">Season’s greetings · xperienze.co.ke</footer>
+    </main>
+
+    <dialog id="event-dialog" class="modal">
+      <form id="event-form">
+        <header class="modal-head">
+          <h2>New event</h2>
+          <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
+        </header>
+        <label class="field">Name<input class="input" name="name" required maxlength="80" placeholder="Nairobi Design Week"></label>
+        <div class="form-pair">
+          <label class="field">Type
+            <select class="input" name="category">
+              <option>Conference</option><option>Concert</option><option>Festival</option><option>Sports</option>
+              <option>Class</option><option>Community</option><option>Food & drink</option><option>Other</option>
+            </select>
+          </label>
+          <label class="field">Date<input class="input" name="date" type="date" required></label>
+        </div>
+        <div class="form-pair">
+          <label class="field">Start time<input class="input" name="time" type="time" value="09:00" required></label>
+          <label class="field">Price (KES)<input class="input" name="price" type="number" min="0" max="10000000" step="50" value="1500" required></label>
+        </div>
+        <div class="form-pair">
+          <label class="field">Capacity<input class="input" name="capacity" type="number" min="1" max="20000" value="200" required></label>
+          <label class="field">Venue<input class="input" name="venue" maxlength="160" required placeholder="Venue, street and town"></label>
+        </div>
+        <div class="modal-actions">
+          <button class="ghost" type="button" data-close-dialog>Cancel</button>
+          <button class="primary" type="submit">Create event</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="organizer-auth-dialog" class="modal">
+      <header class="modal-head">
+        <h2>Organizer sign in</h2>
+        <button class="close" id="close-auth-dialog" type="button" aria-label="Close">×</button>
+      </header>
+      <button id="google-sign-in" type="button" class="ghost wide">Continue with Google</button>
+      <p class="divider">or verify your phone</p>
+      <label class="field" for="organizer-phone">Phone number</label>
+      <div class="inline-field">
+        <input class="input" id="organizer-phone" type="tel" autocomplete="tel" placeholder="+254 7xx xxx xxx">
+        <button id="send-phone-code" class="primary" type="button">Send code</button>
+      </div>
+      <div id="phone-recaptcha"></div>
+      <div id="phone-code-field" hidden>
+        <label class="field" for="organizer-code">Verification code</label>
+        <div class="inline-field">
+          <input class="input" id="organizer-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit code">
+          <button id="confirm-phone-code" class="primary" type="button">Verify</button>
+        </div>
+      </div>
+      <p id="auth-status" class="status" role="status" aria-live="polite">Sign in to create events.</p>
+    </dialog>
+
+    <dialog id="sale-dialog" class="modal">
+      <form id="sale-form">
+        <header class="modal-head">
+          <h2>Record a sale</h2>
+          <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
+        </header>
+        <label class="field">Event<select class="input" name="event" id="sale-event" required></select></label>
+        <label class="field">Client phone<input class="input" name="phone" type="tel" placeholder="+254 712 345 678" required></label>
+        <div class="form-pair">
+          <label class="field">Tickets<input class="input" name="quantity" type="number" min="1" max="20" value="1" required></label>
+          <label class="field">Method
+            <select class="input" name="method"><option>M-Pesa</option><option>Card</option><option>Cash</option></select>
+          </label>
+        </div>
+        <label class="field">Client name<input class="input" name="name" placeholder="Optional"></label>
+        <p class="note">Demo only. No payment is charged.</p>
+        <div class="modal-actions">
+          <button class="ghost" type="button" data-close-dialog>Cancel</button>
+          <button class="primary" type="submit">Record sale</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="pos-dialog" class="modal">
+      <form id="pos-form">
+        <header class="modal-head">
+          <h2>Add a point of sale</h2>
+          <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
+        </header>
+        <label class="field">Provider<input class="input" name="provider" required placeholder="Lightspeed, Square, custom POS"></label>
+        <label class="field">Connection name<input class="input" name="name" required placeholder="Main bar till"></label>
+        <label class="field">Integration contact<input class="input" name="contact" type="email" placeholder="tech@yourvenue.co.ke"></label>
+        <p class="note">Saves a setup request in this browser. Live keys need a deployed backend.</p>
+        <div class="modal-actions">
+          <button class="ghost" type="button" data-close-dialog>Cancel</button>
+          <button class="primary" type="submit">Save request</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="app.js"></script>
   </body>

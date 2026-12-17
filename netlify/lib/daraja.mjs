@@ -3,11 +3,21 @@ const PHONE_PATTERN = /^254[17]\d{8}$/;
 let cachedAccessToken = "";
 let tokenExpiresAt = 0;
 
-export function jsonResponse(body, status = 200) {
+export function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" }
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders
+    }
   });
+}
+
+function configError(detail) {
+  console.error(`Daraja configuration error: ${detail}`);
+  return new Error("Sandbox payment is not configured on this site yet.");
 }
 
 export function normalizePhone(value) {
@@ -23,7 +33,7 @@ export function normalizePhone(value) {
 
 export function getDarajaConfig() {
   if (process.env.DARAJA_ENV !== "sandbox") {
-    throw new Error("DARAJA_ENV must be set to sandbox.");
+    throw configError("DARAJA_ENV must be set to sandbox.");
   }
 
   const consumerKey = process.env.DARAJA_CONSUMER_KEY;
@@ -35,18 +45,18 @@ export function getDarajaConfig() {
   const transactionType = process.env.DARAJA_TRANSACTION_TYPE || "CustomerPayBillOnline";
 
   if (!consumerKey || !consumerSecret || !passkey || !shortcode || !allowedTestPhone || !siteUrl) {
-    throw new Error("Sandbox payment configuration is incomplete. Check the server environment variables.");
+    throw configError("required environment variables are missing.");
   }
   if (!/^\d{5,12}$/.test(shortcode)) {
-    throw new Error("DARAJA_SHORTCODE must contain 5 to 12 digits.");
+    throw configError("DARAJA_SHORTCODE must contain 5 to 12 digits.");
   }
   if (!["CustomerPayBillOnline", "CustomerBuyGoodsOnline"].includes(transactionType)) {
-    throw new Error("DARAJA_TRANSACTION_TYPE is not supported.");
+    throw configError("DARAJA_TRANSACTION_TYPE is not supported.");
   }
 
   const site = new URL(siteUrl);
   if (site.protocol !== "https:") {
-    throw new Error("The Daraja callback requires the public HTTPS site URL.");
+    throw configError("The Daraja callback requires the public HTTPS site URL.");
   }
 
   return {

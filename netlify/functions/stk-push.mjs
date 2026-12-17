@@ -1,4 +1,5 @@
 import { createStore } from "../lib/storage.mjs";
+import { checkRateLimit } from "../lib/rate-limit.mjs";
 import {
   getAccessToken,
   getDarajaConfig,
@@ -11,12 +12,42 @@ import {
 
 const MAX_AMOUNT_KES = 10000000;
 const MAX_TICKETS = 20;
+const REQUESTS_PER_IP = 10;
+const IP_WINDOW_SECONDS = 10 * 60;
+const CHECKOUT_INDEX_TTL_SECONDS = 60 * 60;
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const payments = createStore("tiqo-sandbox-payments");
+
+async function saveRecord(recordKey, record) {
+  try {
+    await payments.setJSON(recordKey, record);
+    return true;
+  } catch (error) {
+    console.error("Could not persist sandbox payment state", error);
+    return false;
+  }
+}
 
 export default async function handler(request) {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Use POST to start a sandbox checkout." }, 405);
+  }
+
+  try {
+    const limit = await checkRateLimit(request, {
+      name: "stk-push",
+      limit: REQUESTS_PER_IP,
+      windowSeconds: IP_WINDOW_SECONDS
+    });
+    if (!limit.allowed) {
+      return jsonResponse(
+        { error: "Too many sandbox checkout requests from this connection. Try again later." },
+        429,
+        { "Retry-After": String(limit.retryAfterSeconds) }
+      );
+    }
+  } catch (error) {
+    return jsonResponse({ error: "Could not safely check the request rate. Try again shortly." }, 503);
   }
 
   let input;
@@ -94,7 +125,7 @@ export default async function handler(request) {
   } catch (error) {
     record.status = "failed";
     record.message = error.message;
-    await payments.setJSON(recordKey, record);
+    await saveRecord(recordKey, record);
     return jsonResponse({ error: error.message }, 502);
   }
 
@@ -118,13 +149,13 @@ export default async function handler(request) {
     if (!response.ok || String(result.ResponseCode) !== "0" || typeof result.CheckoutRequestID !== "string") {
       record.status = "failed";
       record.message = String(result.errorMessage || result.ResponseDescription || "Daraja rejected the sandbox request.").slice(0, 200);
-      await payments.setJSON(recordKey, record);
+      await saveRecord(recordKey, record);
       return jsonResponse({ error: record.message }, 502);
     }
   } catch (error) {
     record.status = "unknown";
     record.message = "The request outcome is unknown. Do not submit a second request until you check the status.";
-    await payments.setJSON(recordKey, record);
+    await saveRecord(recordKey, record);
     return jsonResponse({ requestId, status: "unknown", message: record.message }, 202);
   }
 
@@ -132,8 +163,13 @@ export default async function handler(request) {
   record.checkoutRequestId = result.CheckoutRequestID;
   record.merchantRequestId = result.MerchantRequestID || "";
   try {
-    await payments.setJSON(recordKey, record);
+    await payments.setJSON(`checkout:${record.checkoutRequestId}`, { requestId }, {
+      expiresInSeconds: CHECKOUT_INDEX_TTL_SECONDS
+    });
   } catch (error) {
+    console.error("Could not index the checkout request for callbacks", error);
+  }
+  if (!(await saveRecord(recordKey, record))) {
     return jsonResponse({
       requestId,
       status: "unknown",

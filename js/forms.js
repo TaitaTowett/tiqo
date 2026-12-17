@@ -1,0 +1,179 @@
+import { h, replaceChildren } from "./dom.js";
+import { initials, money, saleReference } from "./format.js";
+import {
+  addConnection,
+  addEvent,
+  addSale,
+  eventTickets,
+  getData,
+  getEvent,
+  persist
+} from "./store.js";
+import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer } from "./auth.js";
+import { setView } from "./router.js";
+import { toast } from "./ui.js";
+import { renderAll } from "./views/index.js";
+
+const EVENT_CATEGORIES = new Set(["Conference", "Concert", "Festival", "Sports", "Class", "Community", "Food & drink", "Other"]);
+const MAX_TICKETS = 20;
+const MAX_PRICE = 10000000;
+const MAX_CAPACITY = 20000;
+
+function dialog(id) {
+  return document.getElementById(id);
+}
+
+function openDialog(id) {
+  const node = dialog(id);
+  if (node && !node.open) node.showModal();
+}
+
+function closeDialog(id) {
+  const node = dialog(id);
+  if (node?.open) node.close();
+}
+
+function readEventForm(form) {
+  const values = new FormData(form);
+  const entry = {
+    name: String(values.get("name") || "").trim(),
+    category: String(values.get("category") || "Other"),
+    venue: String(values.get("venue") || "").trim(),
+    date: String(values.get("date") || ""),
+    time: String(values.get("time") || ""),
+    price: Number(values.get("price")),
+    capacity: Number(values.get("capacity")),
+    icon: "✦"
+  };
+  const valid = entry.name.length > 0 && entry.name.length <= 80
+    && entry.venue.length > 0 && entry.venue.length <= 160
+    && EVENT_CATEGORIES.has(entry.category)
+    && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+    && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
+    && Number.isSafeInteger(entry.price) && entry.price >= 0 && entry.price <= MAX_PRICE
+    && Number.isSafeInteger(entry.capacity) && entry.capacity >= 1 && entry.capacity <= MAX_CAPACITY;
+  return valid ? entry : null;
+}
+
+async function saveEvent(entry) {
+  try {
+    const id = await createCloudEvent(entry);
+    addEvent({ ...entry, id });
+    renderAll();
+    const form = document.getElementById("event-form");
+    form.reset();
+    closeDialog("event-dialog");
+    toast("Event created.");
+    setView("events");
+  } catch (error) {
+    console.warn("Event creation failed", error);
+    toast("Could not save the event. Check your sign-in and Firestore rules.");
+  }
+}
+
+function handleEventSubmit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const entry = readEventForm(form);
+  if (!entry) {
+    toast("Check the event details.");
+    return;
+  }
+  if (!getVerifiedOrganizer() || !isCloudReady()) {
+    requireOrganizer(() => saveEvent(entry));
+    return;
+  }
+  saveEvent(entry);
+}
+
+function fillSaleEvents() {
+  const select = document.getElementById("sale-event");
+  const options = getData().events.map((item) => h("option", {
+    value: item.id,
+    text: `${item.name} — ${money(item.price)}`
+  }));
+  replaceChildren(select, options);
+}
+
+function handleSaleSubmit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const phone = String(values.get("phone") || "").trim();
+  const eventItem = getEvent(String(values.get("event") || ""));
+  const quantity = Number(values.get("quantity"));
+  if (!eventItem || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS) {
+    toast("Check the sale details.");
+    return;
+  }
+  if (quantity > Number(eventItem.capacity) - eventTickets(eventItem.id)) {
+    toast("Not enough tickets remain for this event.");
+    return;
+  }
+  const existing = getData().transactions.find((transaction) => transaction.phone === phone);
+  const client = String(values.get("name") || "").trim() || existing?.client || "Guest";
+  addSale({
+    id: saleReference(),
+    client,
+    phone,
+    initials: initials(client),
+    eventId: eventItem.id,
+    amount: Number(eventItem.price) * quantity,
+    quantity,
+    channel: "POS",
+    method: String(values.get("method") || "M-Pesa"),
+    date: new Date().toISOString(),
+    status: "Completed"
+  });
+  const saved = persist();
+  renderAll();
+  form.reset();
+  closeDialog("sale-dialog");
+  toast(saved ? "Sale recorded." : "Sale recorded for this session only.");
+  setView("transactions");
+}
+
+function handleConnectionSubmit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const provider = String(values.get("provider") || "").trim();
+  const name = String(values.get("name") || "").trim();
+  const contact = String(values.get("contact") || "").trim();
+  if (!provider || !name) {
+    toast("Provider and connection name are required.");
+    return;
+  }
+  addConnection({
+    id: `pos_${crypto.randomUUID().slice(0, 8)}`,
+    provider,
+    name,
+    initials: initials(provider),
+    status: "Setup needed",
+    contact
+  });
+  const saved = persist();
+  renderAll();
+  form.reset();
+  closeDialog("pos-dialog");
+  toast(saved ? "Connection request saved." : "Saved for this session only.");
+}
+
+export function initForms() {
+  document.getElementById("create-event-button").addEventListener("click", () => {
+    requireOrganizer(() => openDialog("event-dialog"));
+  });
+  document.getElementById("event-form").addEventListener("submit", handleEventSubmit);
+  document.getElementById("record-sale").addEventListener("click", () => {
+    fillSaleEvents();
+    openDialog("sale-dialog");
+  });
+  document.getElementById("sale-form").addEventListener("submit", handleSaleSubmit);
+  document.getElementById("request-pos").addEventListener("click", () => openDialog("pos-dialog"));
+  document.getElementById("pos-form").addEventListener("submit", handleConnectionSubmit);
+  document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+    button.addEventListener("click", () => {
+      button.closest("dialog")?.close();
+    });
+  });
+}

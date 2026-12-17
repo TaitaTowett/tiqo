@@ -8,10 +8,31 @@ import {
   readOtpPhone,
   setOtpRecord
 } from "../lib/otp.mjs";
+import { checkRateLimit } from "../lib/rate-limit.mjs";
+
+const REQUESTS_PER_IP = 30;
+const IP_WINDOW_SECONDS = 15 * 60;
 
 export default async function handler(request) {
   if (request.method !== "POST") {
     return otpResponse({ error: "Use POST to verify a code." }, 405);
+  }
+
+  try {
+    const limit = await checkRateLimit(request, {
+      name: "otp-verify",
+      limit: REQUESTS_PER_IP,
+      windowSeconds: IP_WINDOW_SECONDS
+    });
+    if (!limit.allowed) {
+      return otpResponse(
+        { error: "Too many verification attempts from this connection. Try again later." },
+        429,
+        { "Retry-After": String(limit.retryAfterSeconds) }
+      );
+    }
+  } catch (error) {
+    return otpResponse({ error: "Could not safely check the request rate. Try again shortly." }, 503);
   }
 
   let input;
