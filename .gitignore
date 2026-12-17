@@ -10,3 +10,5 @@ ui-debug.log
 .DS_Store
 Thumbs.db
 temp-server.mjs
+.vercel
+.env*
