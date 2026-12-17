@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig, firestoreDatabaseId } from "./firebase-config.js";
 
 const KEY = "tiqo.venue-preview.v1";
 const FIREBASE_VERSION = "13.5.1";
@@ -259,7 +259,7 @@ async function initFirebase() {
     firebaseAuthApi = authApi;
     firestoreApi = dbApi;
     firebaseAuth = authApi.getAuth(app);
-    firestore = dbApi.getFirestore(app);
+    firestore = dbApi.getFirestore(app, firestoreDatabaseId);
     authApi.onAuthStateChanged(firebaseAuth, async (user) => {
       verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
       updateOrganizerButton(verifiedOrganizer);

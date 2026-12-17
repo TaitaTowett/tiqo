@@ -7,3 +7,7 @@ export const firebaseConfig = {
   appId: "1:582330911790:web:ccbee8db572fcc5f0c23bf",
   messagingSenderId: "582330911790"
 };
+
+// The project's existing Firestore database ID is "default" (distinct from
+// Firestore's special "(default)" database).
+export const firestoreDatabaseId = "default";

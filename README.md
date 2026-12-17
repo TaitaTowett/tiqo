@@ -19,7 +19,7 @@ The GitHub Pages workflow publishes the static site from `main` or `master`. The
 
 1. Create a Firebase web app and copy its web configuration into `firebase-config.js`. That web config is public; restrict its API key to the production domains.
 2. Enable Google and Phone providers in Firebase Authentication. Add `xperienze.co.ke` and the GitHub Pages hostname to Firebase's authorized domains. Configure the SMS region policy for the numbers you will support.
-3. Create a Cloud Firestore database and deploy the included rules with `firebase deploy --only firestore:rules`.
+3. Create a Cloud Firestore database with ID `default` and deploy the included rules with `firebase deploy --only firestore:rules`.
 4. Deploy the site, then test Google sign-in, phone verification, event creation and public event links on the authorized HTTPS domain.
 
 The rules make event details public and restrict event writes to signed-in users with a verified Google email or Firebase-verified phone. Keep attendee details and payment data out of public event documents. This preview still has no live checkout, ticket issuance, refund handling or organizer payouts. The existing M-Pesa handlers remain sandbox-only; Safaricom till `3424899` is not connected.
