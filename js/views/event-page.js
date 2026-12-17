@@ -104,7 +104,7 @@ async function waitForPayment(requestId) {
     await sleep(2500);
     const response = await fetch(statusUrl, { headers: { Accept: "application/json" } });
     const result = await readPaymentResponse(response);
-    if (result.status === "succeeded") return { status: "succeeded", message: "Sandbox payment confirmed. This test did not charge real money." };
+    if (result.status === "succeeded") return { status: "succeeded", message: "Payment confirmed." };
     if (result.status === "failed") return { status: "failed", message: result.message || "The sandbox payment was not completed. Please try again." };
   }
   return { status: "pending", message: "Still waiting for the sandbox response. Check your phone and do not start another request yet." };

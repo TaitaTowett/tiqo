@@ -94,7 +94,7 @@ async function handleRequest(request) {
   record.queryAttempts += 1;
   if (result.ResultCode !== undefined && result.ResultCode !== null) {
     record.status = Number(result.ResultCode) === 0 ? "succeeded" : "failed";
-    record.message = String(result.ResultDesc || (record.status === "succeeded" ? "Sandbox payment confirmed." : "Sandbox payment was not completed.")).slice(0, 200);
+    record.message = String(result.ResultDesc || (record.status === "succeeded" ? "Payment confirmed." : "Payment was not completed.")).slice(0, 200);
   } else {
     record.status = "pending";
   }
