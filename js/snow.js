@@ -39,7 +39,7 @@ export function startSnow() {
 
   function draw() {
     context.clearRect(0, 0, width, height);
-    context.fillStyle = "#ffffff";
+    context.fillStyle = "#ff9ecb";
     for (const flake of flakes) {
       context.globalAlpha = flake.alpha;
       context.beginPath();
