@@ -83,8 +83,13 @@ function readEventForm(form) {
 
 async function saveEvent(entry) {
   try {
-    const id = await createCloudEvent(entry);
-    addEvent({ ...entry, id });
+    if (getVerifiedOrganizer() && isCloudReady()) {
+      const id = await createCloudEvent(entry);
+      addEvent({ ...entry, id });
+    } else {
+      addEvent({ ...entry });
+      persist();
+    }
     renderAll();
     const form = document.getElementById("event-form");
     form.reset();
@@ -103,10 +108,6 @@ function handleEventSubmit(event) {
   const entry = readEventForm(form);
   if (!entry) {
     toast("Check the event details.");
-    return;
-  }
-  if (!getVerifiedOrganizer() || !isCloudReady()) {
-    requireOrganizer(() => saveEvent(entry));
     return;
   }
   saveEvent(entry);

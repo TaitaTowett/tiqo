@@ -150,15 +150,24 @@ async function handleProfileSubmit(event, onSaved) {
 
 export function initProfileBuilder(onSaved) {
   const button = document.getElementById("build-profile-button");
-  const form = document.getElementById("profile-builder-form");
-  if (!button || !form) return;
+  const holder = document.getElementById("profile-builder-holder");
+  if (!button || !holder) return;
+
+  function buildAndReplace(editing) {
+    const old = holder.querySelector("form");
+    const next = buildProfileForm(editing);
+    next.addEventListener("submit", (event) => handleProfileSubmit(event, onSaved));
+    wireAccentPicker(next);
+    if (old) holder.replaceChild(next, old);
+    else holder.appendChild(next);
+    return next;
+  }
 
   button.addEventListener("click", () => {
     editingProfile = null;
     selectedAccent = null;
     pendingLogo = null;
-    replaceChildren(form, buildProfileForm(null));
-    wireAccentPicker(form);
+    buildAndReplace(null);
     openDialog("profile-builder-dialog");
   });
 
@@ -168,8 +177,7 @@ export function initProfileBuilder(onSaved) {
     if (!profile) { toast("Profile not found."); return; }
     editingProfile = profile;
     selectedAccent = profile.accentColor;
-    replaceChildren(form, buildProfileForm(profile));
-    wireAccentPicker(form);
+    buildAndReplace(profile);
     openDialog("profile-builder-dialog");
   });
 
@@ -183,7 +191,7 @@ export function initProfileBuilder(onSaved) {
     renderProfiles();
   });
 
-  form.addEventListener("submit", (event) => handleProfileSubmit(event, onSaved));
+  buildAndReplace(null);
 
   document.querySelectorAll("[data-close-dialog]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -193,11 +201,15 @@ export function initProfileBuilder(onSaved) {
 }
 
 export function openProfileBuilderForEdit(profile) {
-  const form = document.getElementById("profile-builder-form");
-  if (!form) return;
+  const holder = document.getElementById("profile-builder-holder");
+  if (!holder) return;
   editingProfile = profile;
   selectedAccent = profile.accentColor;
-  replaceChildren(form, buildProfileForm(profile));
-  wireAccentPicker(form);
+  const next = buildProfileForm(profile);
+  next.addEventListener("submit", (event) => handleProfileSubmit(event));
+  wireAccentPicker(next);
+  const old = holder.querySelector("form");
+  if (old) holder.replaceChild(next, old);
+  else holder.appendChild(next);
   openDialog("profile-builder-dialog");
 }

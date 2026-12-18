@@ -49,6 +49,8 @@ function randomDigits(count) {
   return Array.from(bytes, (value) => value % 10).join("");
 }
 
+export { randomDigits };
+
 export function saleReference() {
   return `TQ-${randomDigits(6)}`;
 }

@@ -1,5 +1,7 @@
 const STORAGE_KEY = "tiqo.venue-preview.v1";
 
+import { randomDigits } from "./format.js";
+
 const SEED = {
   events: [
     { id: "nairobi-design-week", name: "Nairobi Design Week", category: "Conference", venue: "KICC, Nairobi", date: "2026-12-18", time: "09:00", price: 1500, capacity: 200, ticketTiers: [
