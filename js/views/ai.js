@@ -75,10 +75,33 @@ export function openAiDialog() {
   `;
 
   applyBtn.onclick = () => {
+    const idea = pickIdea(category);
     pendingAiEvent = { ...idea, category, name: idea.name, venue: idea.venue, ticketTiers: idea.tiers };
+    const form = document.getElementById("event-form");
+    if (form) {
+      const name = form.elements.namedItem("name");
+      const cat = form.elements.namedItem("category");
+      const venue = form.elements.namedItem("venue");
+      if (name) name.value = idea.name || "";
+      if (cat) cat.value = idea.category || category;
+      if (venue) venue.value = idea.venue || "";
+      const tiers = idea.tiers || [];
+      const map = {
+        regularPrice: "regular", regularCapacity: "regular",
+        vipPrice: "vip", vipCapacity: "vip",
+        vvipPrice: "vvip", vvipCapacity: "vvip"
+      };
+      for (const [field, tierId] of Object.entries(map)) {
+        const input = form.elements.namedItem(field);
+        const tier = tiers.find((t) => t.id === tierId);
+        if (input && tier) {
+          input.value = field.endsWith("Price") ? tier.price : tier.capacity;
+        }
+      }
+    }
     const eventDialog = document.getElementById("event-dialog");
-    if (eventDialog && !eventDialog.open) eventDialog.showModal();
     dialog.close();
+    if (eventDialog && !eventDialog.open) eventDialog.showModal();
   };
 
   if (!dialog.open) dialog.showModal();
