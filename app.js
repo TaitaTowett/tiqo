@@ -9,7 +9,11 @@ import { renderSharedEvent, startTicketCheckout, updateRouteLink, updateTicketTo
 import { renderAll } from "./js/views/index.js";
 import { renderEvents } from "./js/views/events.js";
 import { renderPeople } from "./js/views/people.js";
+import { renderProfiles, openProfileView } from "./js/views/profiles.js";
+import { initProfileBuilder } from "./js/views/profile-builder.js";
 import { renderSales, setChannelFilter } from "./js/views/sales.js";
+import { showReceipt, openReceiptValidator } from "./js/views/receipt.js";
+import { initAi } from "./js/views/ai.js";
 
 const DATE_OPTIONS = { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long" };
 
@@ -99,11 +103,16 @@ function wireRowActions() {
     if (event.target.closest("[data-pos-action]")) {
       toast("Live payment credentials are added once the backend is connected.");
     }
+    const viewProfile = event.target.closest("[data-view-profile]");
+    if (viewProfile) {
+      openProfileView(viewProfile.dataset.viewProfile);
+    }
   });
 }
 
 function wireEventPage() {
   document.getElementById("route-origin").addEventListener("input", updateRouteLink);
+  document.getElementById("ticket-tier").addEventListener("change", updateTicketTotal);
   document.getElementById("ticket-quantity").addEventListener("input", updateTicketTotal);
   document.getElementById("payment-phone").addEventListener("input", updateTicketTotal);
   document.getElementById("continue-ticket-checkout").addEventListener("click", () => {
@@ -126,6 +135,9 @@ function boot() {
   wireRowActions();
   wireEventPage();
   initForms();
+  initProfileBuilder();
+  initAi();
+  document.getElementById("validate-ticket")?.addEventListener("click", openReceiptValidator);
   renderAll();
 
   const eventId = sharedEventId();

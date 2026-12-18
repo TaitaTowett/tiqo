@@ -1,6 +1,6 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { dateLabel, money, number } from "../format.js";
-import { eventSales, eventTickets, getData } from "../store.js";
+import { eventLinkKey, eventSales, eventTickets, getData } from "../store.js";
 import { emptyRow } from "./table.js";
 
 const COLUMN_COUNT = 5;
@@ -16,7 +16,7 @@ export function renderEvents() {
 
   const rows = events.map((event) => h("tr", {},
     h("td", {},
-      h("a", { class: "cell-main event-link", href: `?event=${encodeURIComponent(event.id)}`, text: event.name }),
+      h("a", { class: "cell-main event-link", href: `?event=${encodeURIComponent(eventLinkKey(event))}`, text: event.name }),
       h("span", { class: "cell-meta", text: event.venue || "" })
     ),
     h("td", {},
@@ -26,7 +26,7 @@ export function renderEvents() {
     h("td", { class: "num", text: `${number(eventTickets(event.id))} / ${number(event.capacity)}` }),
     h("td", { class: "num", text: money(eventSales(event.id)) }),
     h("td", { class: "num" },
-      h("button", { class: "link", type: "button", dataset: { copyEvent: event.id } }, "Copy link")
+      h("button", { class: "link", type: "button", dataset: { copyEvent: eventLinkKey(event) } }, "Copy link")
     )
   ));
 

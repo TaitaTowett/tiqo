@@ -1,22 +1,28 @@
 import { text } from "../dom.js";
 import { dateLabel, money } from "../format.js";
-import { eventTickets, getEvent } from "../store.js";
+import { eventTickets, getEvent, getTicketTiers } from "../store.js";
 
 let activeEventId = null;
 let checkoutBusy = false;
 
-function remainingTickets(event) {
-  return Math.max(0, Number(event.capacity) - eventTickets(event.id));
+function selectedTier(event) {
+  return getTicketTiers(event).find((tier) => tier.id === document.getElementById("ticket-tier").value)
+    || getTicketTiers(event)[0];
+}
+
+function remainingTickets(event, tier) {
+  return Math.max(0, Number(tier.capacity) - eventTickets(event.id, tier.id));
 }
 
 export function renderSharedEvent(eventId) {
-  activeEventId = eventId;
   const event = getEvent(eventId);
   const quantity = document.getElementById("ticket-quantity");
+  const tierSelect = document.getElementById("ticket-tier");
   const checkout = document.getElementById("continue-ticket-checkout");
   const note = document.getElementById("ticket-note");
 
   if (!event) {
+    activeEventId = eventId;
     text("shared-event-category", "Event");
     text("shared-event-name", "Event not found");
     text("shared-event-meta", "");
@@ -30,17 +36,25 @@ export function renderSharedEvent(eventId) {
     return;
   }
 
-  const remaining = remainingTickets(event);
+  activeEventId = event.id;
+  const tiers = getTicketTiers(event);
+  tierSelect.replaceChildren(...tiers.map((tier) => {
+    const option = document.createElement("option");
+    option.value = tier.id;
+    option.textContent = `${tier.name} · ${money(tier.price)}`;
+    return option;
+  }));
+  tierSelect.value = tiers[0]?.id || "regular";
+  quantity.value = "1";
   text("shared-event-category", event.category || "Event");
   text("shared-event-name", event.name);
   text("shared-event-meta", `${dateLabel(event.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${event.time}`);
   text("shared-event-venue", event.venue);
-  text("shared-event-price", money(event.price));
-  quantity.max = String(Math.max(1, Math.min(20, remaining)));
-  quantity.value = "1";
-  checkout.disabled = remaining < 1;
-  note.textContent = remaining > 0 ? "" : "This event is sold out.";
-  checkout.textContent = remaining > 0 ? "Pay with PayHero" : "Sold out";
+  text("shared-event-price", money(tiers[0]?.price || event.price));
+  const totalRemaining = Math.max(0, Number(event.capacity) - eventTickets(event.id));
+  checkout.disabled = totalRemaining < 1;
+  note.textContent = totalRemaining > 0 ? "" : "This event is sold out.";
+  checkout.textContent = totalRemaining > 0 ? "Pay with PayHero" : "Sold out";
   updateRouteLink();
   updateTicketTotal();
 }
@@ -48,15 +62,21 @@ export function renderSharedEvent(eventId) {
 export function updateTicketTotal() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
+  const tierSelect = document.getElementById("ticket-tier");
   const phone = document.getElementById("payment-phone");
   const checkout = document.getElementById("continue-ticket-checkout");
-  if (!event || !quantity || !phone) return;
+  if (!event || !quantity || !tierSelect || !phone) return;
 
+  const tier = selectedTier(event);
+  if (!tier) return;
+  const remaining = remainingTickets(event, tier);
+  quantity.max = String(Math.max(1, Math.min(20, remaining)));
   const count = Number(quantity.value);
   const max = Number(quantity.max) || 1;
   const valid = Number.isSafeInteger(count) && count >= 1 && count <= max;
-  text("ticket-total", valid ? money(Number(event.price) * count) : "—");
-  checkout.disabled = !valid || !phone.value.trim() || remainingTickets(event) < count;
+  text("shared-event-price", money(tier.price));
+  text("ticket-total", valid ? money(Number(tier.price) * count) : "—");
+  checkout.disabled = !valid || !phone.value.trim() || remaining < count;
 }
 
 export function updateRouteLink() {
@@ -76,15 +96,18 @@ export function updateRouteLink() {
 export function startTicketCheckout() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
+  const tierSelect = document.getElementById("ticket-tier");
   const phone = document.getElementById("payment-phone");
   const button = document.getElementById("continue-ticket-checkout");
   const note = document.getElementById("ticket-note");
-  if (!event || !quantity || !phone || !button || !note || checkoutBusy) return;
+  if (!event || !quantity || !tierSelect || !phone || !button || !note || checkoutBusy) return;
 
   const count = Number(quantity.value);
+  const tier = selectedTier(event);
+  if (!tier) return;
   const phoneValue = phone.value.trim();
   const normalizedPhone = phoneValue.replace(/[\s()-]/g, "").replace(/^\+/, "").replace(/^0/, "254");
-  const amount = Number(event.price) * count;
+  const amount = Number(tier.price) * count;
   if (!Number.isSafeInteger(count) || count < 1 || count > 20 || !Number.isSafeInteger(amount) || amount < 1) {
     note.textContent = "Check the ticket quantity and total, then try again.";
     return;
@@ -98,7 +121,7 @@ export function startTicketCheckout() {
     const checkoutUrl = new URL("https://lipwa.link/15219");
     checkoutUrl.searchParams.set("amount", String(amount));
     checkoutUrl.searchParams.set("phone", normalizedPhone);
-    checkoutUrl.searchParams.set("reference", `TQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+    checkoutUrl.searchParams.set("reference", `TQ-${event.id.slice(0, 12)}-${tier.id.toUpperCase()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
     button.disabled = true;
     button.textContent = "Opening PayHero…";
     note.textContent = "Opening PayHero checkout.";

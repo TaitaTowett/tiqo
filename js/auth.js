@@ -14,6 +14,7 @@ let phoneConfirmation = null;
 let recaptchaVerifier = null;
 let pendingAction = null;
 let onCloudEvents = () => {};
+let onCloudProfiles = () => {};
 
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
@@ -80,6 +81,16 @@ async function loadCloudEvents() {
   }
 }
 
+async function loadCloudProfiles() {
+  if (!firestore || !dbApi) return;
+  try {
+    const snapshot = await dbApi.getDocs(dbApi.collection(firestore, "organizers"));
+    onCloudProfiles(snapshot.docs.map((entry) => ({ uid: entry.id, ...entry.data() })));
+  } catch (error) {
+    console.warn("Organizer profiles could not be loaded", error);
+  }
+}
+
 export async function createCloudEvent(entry) {
   if (!firestore || !dbApi || !verifiedOrganizer) {
     throw new Error("Organizer sign-in is required.");
@@ -92,12 +103,57 @@ export async function createCloudEvent(entry) {
     time: entry.time,
     price: entry.price,
     capacity: entry.capacity,
+    ticketTiers: entry.ticketTiers,
     icon: entry.icon,
     organizerId: verifiedOrganizer.uid,
     createdAt: dbApi.serverTimestamp()
   };
-  const saved = await dbApi.addDoc(dbApi.collection(firestore, "events"), record);
-  return saved.id;
+  const baseSlug = entry.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "event";
+  for (let suffix = 1; suffix < 100; suffix += 1) {
+    const slug = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`;
+    const eventRef = dbApi.doc(firestore, "events", slug);
+    try {
+      await dbApi.runTransaction(firestore, async (transaction) => {
+        const existing = await transaction.get(eventRef);
+        if (existing.exists()) throw new Error("An event with this name already exists. Choose a distinct event name.");
+        transaction.set(eventRef, record);
+      });
+      return slug;
+    } catch (error) {
+      if (error?.message?.includes("An event with this name already exists")) continue;
+      const existing = await dbApi.getDoc(eventRef);
+      if (existing.exists()) continue;
+      throw error;
+    }
+  }
+  throw new Error("Could not create a unique event link. Add a distinctive word to the event name.");
+}
+
+export async function saveCloudOrganizerProfile(profile) {
+  if (!firestore || !dbApi || !verifiedOrganizer) {
+    throw new Error("Verified organizer sign-in is required.");
+  }
+  const profileRef = dbApi.doc(firestore, "organizers", verifiedOrganizer.uid);
+  const current = await dbApi.getDoc(profileRef);
+  const record = {
+    name: profile.name,
+    slug: profile.slug,
+    type: profile.type,
+    bio: profile.bio,
+    location: profile.location,
+    tags: profile.tags,
+    avatarUrl: profile.avatarUrl,
+    coverUrl: profile.coverUrl,
+    logoUrl: profile.logoUrl,
+    accentColor: profile.accentColor,
+    layout: profile.layout,
+    ownerId: verifiedOrganizer.uid,
+    createdAt: current.exists() ? current.data().createdAt : dbApi.serverTimestamp(),
+    updatedAt: dbApi.serverTimestamp()
+  };
+  await dbApi.setDoc(profileRef, record);
+  return { uid: verifiedOrganizer.uid, ...profile, ownerId: verifiedOrganizer.uid };
 }
 
 function resetRecaptcha() {
@@ -228,7 +284,7 @@ async function startFirebase() {
       }
     });
 
-    await loadCloudEvents();
+    await Promise.all([loadCloudEvents(), loadCloudProfiles()]);
   } catch (error) {
     console.error("Firebase setup failed", error);
     setAuthStatus("Sign-in could not start. Check the web config and authorized domains.");
@@ -237,6 +293,7 @@ async function startFirebase() {
 
 export async function initAuth(options = {}) {
   if (typeof options.onCloudEvents === "function") onCloudEvents = options.onCloudEvents;
+  if (typeof options.onCloudProfiles === "function") onCloudProfiles = options.onCloudProfiles;
   updateOrganizerButton(null);
   wireAuthDialog();
   await startFirebase();

@@ -7,12 +7,15 @@ import {
   eventTickets,
   getData,
   getEvent,
+  getTicketTiers,
   persist
 } from "./store.js";
 import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer } from "./auth.js";
 import { setView } from "./router.js";
 import { toast } from "./ui.js";
 import { renderAll } from "./views/index.js";
+import { showReceipt } from "./views/receipt.js";
+import { pendingAiEvent, takeAiEvent } from "./views/ai.js";
 
 const EVENT_CATEGORIES = new Set(["Conference", "Concert", "Festival", "Sports", "Class", "Community", "Food & drink", "Other"]);
 const MAX_TICKETS = 20;
@@ -41,16 +44,39 @@ function readEventForm(form) {
     venue: String(values.get("venue") || "").trim(),
     date: String(values.get("date") || ""),
     time: String(values.get("time") || ""),
-    price: Number(values.get("price")),
-    capacity: Number(values.get("capacity")),
+    price: Number(values.get("regularPrice")),
+    capacity: 0,
     icon: "✦"
   };
+  const tierInputs = [
+    { id: "regular", name: "Regular", price: values.get("regularPrice"), capacity: values.get("regularCapacity"), required: true },
+    { id: "vip", name: "VIP", price: values.get("vipPrice"), capacity: values.get("vipCapacity") },
+    { id: "vvip", name: "VVIP", price: values.get("vvipPrice"), capacity: values.get("vvipCapacity") }
+  ];
+  const ticketTiers = [];
+  let invalidTier = false;
+  for (const tier of tierInputs) {
+    const hasPrice = String(tier.price || "").trim() !== "";
+    const hasCapacity = String(tier.capacity || "").trim() !== "";
+    if (!tier.required && !hasPrice && !hasCapacity) continue;
+    const price = Number(tier.price);
+    const capacity = Number(tier.capacity);
+    if (!hasPrice || !hasCapacity || !Number.isSafeInteger(price) || price < 1 || price > MAX_PRICE
+      || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
+      invalidTier = true;
+      break;
+    }
+    ticketTiers.push({ id: tier.id, name: tier.name, price, capacity });
+  }
+  entry.ticketTiers = ticketTiers;
+  entry.capacity = ticketTiers.reduce((total, tier) => total + tier.capacity, 0);
   const valid = entry.name.length > 0 && entry.name.length <= 80
     && entry.venue.length > 0 && entry.venue.length <= 160
     && EVENT_CATEGORIES.has(entry.category)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
-    && Number.isSafeInteger(entry.price) && entry.price >= 0 && entry.price <= MAX_PRICE
+    && Number.isSafeInteger(entry.price) && entry.price >= 1 && entry.price <= MAX_PRICE
+    && !invalidTier && ticketTiers.length >= 1 && ticketTiers.length <= 3
     && Number.isSafeInteger(entry.capacity) && entry.capacity >= 1 && entry.capacity <= MAX_CAPACITY;
   return valid ? entry : null;
 }
@@ -67,7 +93,7 @@ async function saveEvent(entry) {
     setView("events");
   } catch (error) {
     console.warn("Event creation failed", error);
-    toast("Could not save the event. Check your sign-in and Firestore rules.");
+    toast(error?.message || "Could not save the event. Check your sign-in and Firestore rules.");
   }
 }
 
@@ -95,18 +121,28 @@ function fillSaleEvents() {
   replaceChildren(select, options);
 }
 
+function fillSaleTiers() {
+  const event = getEvent(String(document.getElementById("sale-event").value || ""));
+  const options = getTicketTiers(event).map((tier) => h("option", {
+    value: tier.id,
+    text: `${tier.name} · ${money(tier.price)}`
+  }));
+  replaceChildren(document.getElementById("sale-tier"), options);
+}
+
 function handleSaleSubmit(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const values = new FormData(form);
   const phone = String(values.get("phone") || "").trim();
   const eventItem = getEvent(String(values.get("event") || ""));
+  const ticketTier = getTicketTiers(eventItem).find((tier) => tier.id === String(values.get("tier") || ""));
   const quantity = Number(values.get("quantity"));
-  if (!eventItem || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS) {
+  if (!eventItem || !ticketTier || !phone || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS) {
     toast("Check the sale details.");
     return;
   }
-  if (quantity > Number(eventItem.capacity) - eventTickets(eventItem.id)) {
+  if (quantity > Number(ticketTier.capacity) - eventTickets(eventItem.id, ticketTier.id)) {
     toast("Not enough tickets remain for this event.");
     return;
   }
@@ -118,7 +154,9 @@ function handleSaleSubmit(event) {
     phone,
     initials: initials(client),
     eventId: eventItem.id,
-    amount: Number(eventItem.price) * quantity,
+    ticketTierId: ticketTier.id,
+    ticketTierName: ticketTier.name,
+    amount: Number(ticketTier.price) * quantity,
     quantity,
     channel: "POS",
     method: String(values.get("method") || "M-Pesa"),
@@ -130,6 +168,8 @@ function handleSaleSubmit(event) {
   form.reset();
   closeDialog("sale-dialog");
   toast(saved ? "Sale recorded." : "Sale recorded for this session only.");
+  const sale = getData().transactions[0];
+  if (sale) showReceipt(sale);
   setView("transactions");
 }
 
@@ -161,13 +201,35 @@ function handleConnectionSubmit(event) {
 
 export function initForms() {
   document.getElementById("create-event-button").addEventListener("click", () => {
-    requireOrganizer(() => openDialog("event-dialog"));
+    requireOrganizer(() => {
+      openDialog("event-dialog");
+      const suggestion = takeAiEvent();
+      if (suggestion) {
+        const form = document.getElementById("event-form");
+        const name = form.elements.namedItem("name");
+        const category = form.elements.namedItem("category");
+        const venue = form.elements.namedItem("venue");
+        if (name) name.value = suggestion.name || "";
+        if (category) category.value = suggestion.category || "Other";
+        if (venue) venue.value = suggestion.venue || "";
+        const tierInputs = form.querySelectorAll(".ticket-tier-fields input");
+        const tiers = suggestion.ticketTiers || [];
+        tierInputs.forEach((input) => {
+          const tier = tiers.find((t) => t.id === input.name.replace(/Price|Capacity$/i, ""));
+          if (!tier) return;
+          if (input.name.endsWith("Price")) input.value = tier.price;
+          if (input.name.endsWith("Capacity")) input.value = tier.capacity;
+        });
+      }
+    });
   });
   document.getElementById("event-form").addEventListener("submit", handleEventSubmit);
   document.getElementById("record-sale").addEventListener("click", () => {
     fillSaleEvents();
+    fillSaleTiers();
     openDialog("sale-dialog");
   });
+  document.getElementById("sale-event").addEventListener("change", fillSaleTiers);
   document.getElementById("sale-form").addEventListener("submit", handleSaleSubmit);
   document.getElementById("request-pos").addEventListener("click", () => openDialog("pos-dialog"));
   document.getElementById("pos-form").addEventListener("submit", handleConnectionSubmit);

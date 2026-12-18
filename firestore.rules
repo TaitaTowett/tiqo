@@ -13,6 +13,30 @@ service cloud.firestore {
       );
     }
 
+    function validTicketTier(tier, expectedId, expectedName) {
+      return tier is map &&
+        tier.keys().hasAll(['id', 'name', 'price', 'capacity']) &&
+        tier.keys().hasOnly(['id', 'name', 'price', 'capacity']) &&
+        tier.id == expectedId && tier.name == expectedName &&
+        tier.price is int && tier.price >= 1 && tier.price <= 10000000 &&
+        tier.capacity is int && tier.capacity >= 1 && tier.capacity <= 20000;
+    }
+
+    function validTicketTiers(data) {
+      return !data.keys().hasAny(['ticketTiers']) ||
+        (data.ticketTiers is list && data.ticketTiers.size() >= 1 && data.ticketTiers.size() <= 3 &&
+          validTicketTier(data.ticketTiers[0], 'regular', 'Regular') &&
+          ((data.ticketTiers.size() == 1 && data.capacity == data.ticketTiers[0].capacity) ||
+            (data.ticketTiers.size() == 2 &&
+              validTicketTier(data.ticketTiers[1], 'vip', 'VIP') &&
+              data.capacity == data.ticketTiers[0].capacity + data.ticketTiers[1].capacity) ||
+            (data.ticketTiers.size() == 3 &&
+              validTicketTier(data.ticketTiers[1], 'vip', 'VIP') &&
+              validTicketTier(data.ticketTiers[2], 'vvip', 'VVIP') &&
+              data.capacity == data.ticketTiers[0].capacity + data.ticketTiers[1].capacity + data.ticketTiers[2].capacity)) &&
+          data.price == data.ticketTiers[0].price);
+    }
+
     function validEvent(data) {
       return data.keys().hasAll([
           'name', 'category', 'venue', 'date', 'time', 'price',
@@ -20,7 +44,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'category', 'venue', 'date', 'time', 'price',
-          'capacity', 'icon', 'organizerId', 'createdAt'
+          'capacity', 'icon', 'organizerId', 'createdAt', 'ticketTiers'
         ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
         data.category in ['Conference', 'Concert', 'Festival', 'Sports', 'Class', 'Community', 'Food & drink', 'Other'] &&
@@ -30,6 +54,7 @@ service cloud.firestore {
         data.time is string && data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
         data.price is int && data.price >= 0 && data.price <= 10000000 &&
         data.capacity is int && data.capacity >= 1 && data.capacity <= 20000 &&
+        validTicketTiers(data) &&
         data.icon is string && data.icon.size() <= 8 &&
         data.organizerId is string &&
         data.createdAt is timestamp;
