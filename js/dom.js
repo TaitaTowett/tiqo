@@ -37,3 +37,11 @@ export function text(id, value) {
   const node = document.getElementById(id);
   if (node) node.textContent = value;
 }
+
+export function debounce(fn, wait) {
+  let timer = 0;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+}

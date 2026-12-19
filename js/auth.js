@@ -15,6 +15,8 @@ let recaptchaVerifier = null;
 let pendingAction = null;
 let onCloudEvents = () => {};
 let onCloudProfiles = () => {};
+let firebaseReady = null;
+let firebaseReadyResolve = () => {};
 
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
@@ -65,8 +67,20 @@ export function requireOrganizer(action) {
     action();
     return;
   }
-  pendingAction = action;
-  openOrganizerDialog("Sign in to continue.");
+  if (!firebaseReady) {
+    firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
+  }
+  firebaseReady.then(() => {
+    if (verifiedOrganizer) {
+      action();
+      return;
+    }
+    pendingAction = action;
+    openOrganizerDialog("Sign in to continue.");
+  }).catch(() => {
+    pendingAction = action;
+    openOrganizerDialog("Sign in to continue.");
+  });
 }
 
 async function loadCloudEvents() {
@@ -285,9 +299,11 @@ async function startFirebase() {
     });
 
     await Promise.all([loadCloudEvents(), loadCloudProfiles()]);
+    firebaseReadyResolve();
   } catch (error) {
     console.error("Firebase setup failed", error);
     setAuthStatus("Sign-in could not start. Check the web config and authorized domains.");
+    firebaseReadyResolve();
   }
 }
 
@@ -296,5 +312,6 @@ export async function initAuth(options = {}) {
   if (typeof options.onCloudProfiles === "function") onCloudProfiles = options.onCloudProfiles;
   updateOrganizerButton(null);
   wireAuthDialog();
-  await startFirebase();
+  // Firebase loads in the background; it does not block initial page render.
+  void startFirebase();
 }

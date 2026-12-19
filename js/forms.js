@@ -83,11 +83,13 @@ function readEventForm(form) {
 
 async function saveEvent(entry) {
   try {
-    if (getVerifiedOrganizer() && isCloudReady()) {
+    const organizer = getVerifiedOrganizer();
+    const organizerId = organizer ? organizer.uid : "";
+    if (organizer && isCloudReady()) {
       const id = await createCloudEvent(entry);
-      addEvent({ ...entry, id });
+      addEvent({ ...entry, id, organizerId });
     } else {
-      addEvent({ ...entry });
+      addEvent({ ...entry, organizerId });
       persist();
     }
     renderAll();

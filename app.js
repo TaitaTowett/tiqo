@@ -3,10 +3,11 @@ import { downloadCsv } from "./js/format.js";
 import { initForms } from "./js/forms.js";
 import { setView } from "./js/router.js";
 import { startSnow } from "./js/snow.js";
+import { debounce } from "./js/dom.js";
 import { buildClients, getData, getEvent, replaceData } from "./js/store.js";
 import { toast } from "./js/ui.js";
 import { renderSharedEvent, startTicketCheckout, updateRouteLink, updateTicketTotal } from "./js/views/event-page.js";
-import { renderAll } from "./js/views/index.js";
+import { renderAll, setActiveView } from "./js/views/index.js";
 import { renderEvents } from "./js/views/events.js";
 import { renderPeople } from "./js/views/people.js";
 import { renderProfiles, openProfileView } from "./js/views/profiles.js";
@@ -31,6 +32,8 @@ function clearSharedParam() {
 function navigate(view) {
   clearSharedParam();
   setView(view);
+  setActiveView(view);
+  renderAll();
 }
 
 function wireNavigation() {
@@ -43,9 +46,15 @@ function wireNavigation() {
 }
 
 function wireFilters() {
-  document.getElementById("event-filter").addEventListener("input", renderEvents);
-  document.getElementById("transaction-search").addEventListener("input", renderSales);
-  document.getElementById("client-search").addEventListener("input", renderPeople);
+  const renderEventsDebounced = debounce(renderEvents, 150);
+  const renderSalesDebounced = debounce(renderSales, 150);
+  const renderPeopleDebounced = debounce(renderPeople, 150);
+  const renderProfilesDebounced = debounce(renderProfiles, 150);
+
+  document.getElementById("event-filter").addEventListener("input", renderEventsDebounced);
+  document.getElementById("transaction-search").addEventListener("input", renderSalesDebounced);
+  document.getElementById("client-search").addEventListener("input", renderPeopleDebounced);
+  document.getElementById("profile-filter").addEventListener("input", renderProfilesDebounced);
   document.querySelectorAll("[data-transaction-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       document.querySelectorAll("[data-transaction-filter]").forEach((tab) => {
@@ -138,11 +147,13 @@ function boot() {
   initProfileBuilder();
   initAi();
   document.getElementById("validate-ticket")?.addEventListener("click", openReceiptValidator);
+  setActiveView("overview");
   renderAll();
 
   const eventId = sharedEventId();
   if (eventId) {
     setView("public-event");
+    setActiveView("public-event");
     renderSharedEvent(eventId);
   }
 

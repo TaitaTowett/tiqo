@@ -12,6 +12,10 @@
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="dns-prefetch" href="https://www.gstatic.com">
+    <link rel="dns-prefetch" href="https://www.googleapis.com">
+    <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com">
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
   </head>
@@ -354,14 +358,24 @@
         <h2 id="profile-view-title">Profile</h2>
         <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
       </header>
-      <div class="profile-preview" id="profile-preview">
-        <div id="profile-avatar" style="width:48px;height:48px;border-radius:50%;background:var(--surface-strong);display:grid;place-items:center;font-weight:700;font-size:16px;color:var(--text);margin:0 auto 12px;"></div>
-        <h3 id="profile-name" style="margin:0 0 4px;font-size:20px;font-weight:600;"></h3>
+      <div class="profile-header-band" id="profile-preview">
+        <div id="profile-avatar" class="avatar-ring" style="background:var(--surface-strong);display:grid;place-items:center;font-weight:700;font-size:24px;color:var(--text);"></div>
+        <h3 id="profile-name" style="margin:0 0 4px;font-size:22px;font-weight:600;"></h3>
         <p id="profile-type" style="margin:0 0 10px;color:var(--muted);font-size:13px;"></p>
-        <p id="profile-bio" style="margin:0 0 16px;color:var(--faint);font-size:14px;"></p>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;" id="profile-tags"></div>
+        <p id="profile-bio" style="margin:0 0 16px;color:var(--faint);font-size:14px;text-align:center;"></p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;" id="profile-tags"></div>
+        <div class="profile-stats-row">
+          <div class="profile-stat"><strong id="profile-followers">0</strong><span>followers</span></div>
+          <div class="profile-stat"><strong id="profile-likes">0</strong><span>likes</span></div>
+          <div class="profile-stat"><strong id="profile-events-count">0</strong><span>events</span></div>
+        </div>
+        <div class="profile-actions">
+          <button class="ghost wide" id="profile-follow-button" type="button">Follow</button>
+          <button class="ghost wide" id="profile-like-button" type="button">Like</button>
+        </div>
       </div>
-      <div class="modal-actions" style="justify-content:center">
+      <div id="profile-events-list" style="padding:0 24px 24px;border-top:1px solid var(--line);"></div>
+      <div class="modal-actions" style="justify-content:center;margin-top:12px;">
         <button class="ghost" id="edit-profile-button" type="button">Edit profile</button>
         <button class="ghost" id="delete-profile-button" type="button">Delete profile</button>
         <button class="ghost" type="button" data-close-dialog>Close</button>
@@ -371,24 +385,10 @@
 
     <dialog id="ai-dialog" class="modal modal-auth">
       <header class="modal-head">
-        <h2>Xperienze AI</h2>
+        <h2 id="ai-dialog-title">Xperienze AI</h2>
         <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
       </header>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:14px;">Get an event concept with suggested ticket tiers, then apply it to a new event.</p>
-      <label class="field" style="margin-bottom:10px;">
-        Theme<input class="input" id="ai-theme" type="text" placeholder="e.g. Afrobeats pop-up, tech meetup, food fair">
-      </label>
-      <label class="field" style="margin-bottom:14px;">Category
-        <select class="input" id="ai-category">
-          <option>Conference</option><option>Concert</option><option>Festival</option><option>Sports</option>
-          <option>Class</option><option>Community</option><option>Food & drink</option><option>Other</option>
-        </select>
-      </label>
-      <div id="ai-result" style="padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:12px;"></div>
-      <div class="modal-actions" style="justify-content:center">
-        <button class="ghost" type="button" data-close-dialog>Close</button>
-        <button class="primary" id="ai-apply" type="button">Apply to new event</button>
-      </div>
+      <div id="ai-chat-holder"></div>
     </dialog>
 
     <dialog id="receipt-dialog" class="modal modal-auth">

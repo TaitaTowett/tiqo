@@ -1,6 +1,7 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { initials } from "../format.js";
-import { addProfile, getProfiles, replaceProfile, removeProfile } from "../store.js";
+import { addProfile, getProfiles, replaceProfile, removeProfile, isProfileOwner } from "../store.js";
+import { getVerifiedOrganizer } from "../auth.js";
 import { toast } from "../ui.js";
 
 const TYPES = [{ value: "person", label: "Person" }, { value: "club", label: "Club" }, { value: "organization", label: "Organization" }];
@@ -125,7 +126,7 @@ async function handleProfileSubmit(event, onSaved) {
   const tags = String(values.get("tags") || "")
     .split(",").map((t) => t.trim()).filter(Boolean);
   const profile = {
-    ...(editingProfile ? { uid: editingProfile.uid, createdAt: editingProfile.createdAt } : {}),
+    ...(editingProfile ? { uid: editingProfile.uid, createdAt: editingProfile.createdAt, followers: editingProfile.followers, likers: editingProfile.likers, likes: editingProfile.likes } : {}),
     name: String(values.get("name") || "").trim(),
     type: String(values.get("type") || "person"),
     location: String(values.get("location") || "").trim(),
@@ -134,7 +135,7 @@ async function handleProfileSubmit(event, onSaved) {
     accentColor: selectedAccent || (editingProfile ? editingProfile.accentColor : "#c650f2"),
     layout: String(values.get("layout") || "modern"),
     logoUrl,
-    ownerId: editingProfile ? editingProfile.ownerId : ""
+    ownerId: editingProfile ? editingProfile.ownerId : (getVerifiedOrganizer() ? getVerifiedOrganizer().uid : ""),
   };
   try {
     if (editingProfile) replaceProfile(profile);
@@ -175,6 +176,11 @@ export function initProfileBuilder(onSaved) {
     const slug = document.getElementById("profile-slug").value;
     const profile = getProfiles().find((p) => p.slug === slug) || getProfiles().find((p) => p.uid === slug);
     if (!profile) { toast("Profile not found."); return; }
+    const viewer = getVerifiedOrganizer();
+    if (!isProfileOwner(profile, viewer ? viewer.uid : "")) {
+      toast("Only the profile creator can edit this profile.");
+      return;
+    }
     editingProfile = profile;
     selectedAccent = profile.accentColor;
     buildAndReplace(profile);
@@ -184,7 +190,13 @@ export function initProfileBuilder(onSaved) {
   document.getElementById("delete-profile-button")?.addEventListener("click", () => {
     const slug = document.getElementById("profile-slug").value;
     const profile = getProfiles().find((p) => p.slug === slug) || getProfiles().find((p) => p.uid === slug);
-    if (!profile || !confirm(`Delete profile "${profile.name}"?`)) return;
+    if (!profile) return;
+    const viewer = getVerifiedOrganizer();
+    if (!isProfileOwner(profile, viewer ? viewer.uid : "")) {
+      toast("Only the profile creator can delete this profile.");
+      return;
+    }
+    if (!confirm(`Delete profile "${profile.name}"?`)) return;
     removeProfile(profile.uid);
     toast("Profile deleted.");
     closeDialog("profile-view-dialog");

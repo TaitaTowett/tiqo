@@ -159,6 +159,8 @@ export function addProfile(profile) {
     accentColor: profile.accentColor || "#c650f2",
     layout: profile.layout || "modern",
     ownerId: profile.ownerId || "",
+    followers: Array.isArray(profile.followers) ? profile.followers : [],
+    likes: Number.isFinite(Number(profile.likes)) ? Number(profile.likes) : 0,
     createdAt: profile.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
@@ -268,7 +270,7 @@ export function uniqueEventId(name, existing = data.events) {
 }
 
 export function addEvent(event) {
-  const next = { ...event };
+  const next = { ...event, organizerId: event.organizerId || "" };
   if (!next.id || /^evt_\d+$/.test(String(next.id))) {
     next.id = uniqueEventId(next.name);
   } else if (data.events.some((item) => item.id === next.id)) {
@@ -324,4 +326,44 @@ export function buildClients() {
     map.set(transaction.phone, current);
   }
   return [...map.values()].sort((a, b) => b.spend - a.spend);
+}
+
+export function getEventsByOrganizer(organizerId) {
+  if (!organizerId) return [];
+  return data.events.filter((event) => event.organizerId === organizerId);
+}
+
+export function toggleFollowProfile(profileUid, followerId) {
+  const profile = data.profiles.find((p) => p.uid === profileUid);
+  if (!profile) return null;
+  if (!profile.followers) profile.followers = [];
+  const index = profile.followers.indexOf(followerId);
+  if (index >= 0) {
+    profile.followers.splice(index, 1);
+  } else {
+    profile.followers.push(followerId);
+  }
+  replaceProfile(profile);
+  return profile;
+}
+
+export function toggleLikeProfile(profileUid, likerId) {
+  const profile = data.profiles.find((p) => p.uid === profileUid);
+  if (!profile) return null;
+  if (!profile.likers) profile.likers = [];
+  const index = profile.likers.indexOf(likerId);
+  if (index >= 0) {
+    profile.likers.splice(index, 1);
+    profile.likes = Math.max(0, (profile.likes || 0) - 1);
+  } else {
+    profile.likers.push(likerId);
+    profile.likes = (profile.likes || 0) + 1;
+  }
+  replaceProfile(profile);
+  return profile;
+}
+
+export function isProfileOwner(profile, userId) {
+  if (!profile || !userId) return false;
+  return String(profile.ownerId) === String(userId);
 }
