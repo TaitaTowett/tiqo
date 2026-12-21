@@ -255,8 +255,10 @@ async function startFirebase() {
       }
     });
 
-    await Promise.all([loadCloudEvents(), loadCloudProfiles()]);
     firebaseReadyResolve();
+    // Auth must become usable independently of public data reads. Firestore
+    // collection loading can be slow or denied without blocking sign-in.
+    void Promise.all([loadCloudEvents(), loadCloudProfiles()]);
   } catch (error) {
     console.error("Firebase setup failed", error);
     setAuthStatus("Sign-in could not start. Check the web config and authorized domains.");
