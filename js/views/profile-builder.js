@@ -4,7 +4,7 @@ import { addProfile, getProfiles, replaceProfile, removeProfile, isProfileOwner 
 import { getVerifiedOrganizer } from "../auth.js";
 import { toast } from "../ui.js";
 
-const TYPES = [{ value: "person", label: "Person" }, { value: "club", label: "Club" }, { value: "organization", label: "Organization" }];
+const TYPES = [{ value: "person", label: "Person" }, { value: "dj", label: "DJ" }, { value: "mc", label: "MC" }, { value: "singer", label: "Singer" }, { value: "venue", label: "Venue" }, { value: "club", label: "Club" }, { value: "organization", label: "Organization" }];
 const LAYOUTS = [{ value: "modern", label: "Modern" }, { value: "classic", label: "Classic" }, { value: "bold", label: "Bold" }];
 const ACCENTS = ["#c650f2", "#1f9d6b", "#d92d5c", "#e6a8ff", "#7c3aed", "#0ea5e9", "#10b981"];
 

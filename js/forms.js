@@ -61,7 +61,7 @@ function readEventForm(form) {
     if (!tier.required && !hasPrice && !hasCapacity) continue;
     const price = Number(tier.price);
     const capacity = Number(tier.capacity);
-    if (!hasPrice || !hasCapacity || !Number.isSafeInteger(price) || price < 1 || price > MAX_PRICE
+    if (!hasPrice || !hasCapacity || !Number.isSafeInteger(price) || price < 100 || price % 100 !== 0 || price > MAX_PRICE
       || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY) {
       invalidTier = true;
       break;
@@ -75,7 +75,7 @@ function readEventForm(form) {
     && EVENT_CATEGORIES.has(entry.category)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
-    && Number.isSafeInteger(entry.price) && entry.price >= 1 && entry.price <= MAX_PRICE
+    && Number.isSafeInteger(entry.price) && entry.price >= 100 && entry.price % 100 === 0 && entry.price <= MAX_PRICE
     && !invalidTier && ticketTiers.length >= 1 && ticketTiers.length <= 3
     && Number.isSafeInteger(entry.capacity) && entry.capacity >= 1 && entry.capacity <= MAX_CAPACITY;
   return valid ? entry : null;

@@ -55,6 +55,7 @@
             <button type="button" class="eco-tile eco-ticket" data-open-view="events"><span class="eco-index">04 / YOUR PLACE</span><b>Tickets</b><span>Find your place in the room ↗</span></button>
           </div><div class="eco-banner">Your next experience starts here.</div>
           <div class="eco-contact"><span>Let’s make something memorable</span><a href="tel:0739478556">0739478556</a><a href="mailto:xpereienze@gmail.com">xpereienze@gmail.com</a></div>
+          <label class="discovery-search"><span>⌕</span><input id="discovery-search" type="search" placeholder="Search events, DJs, MCs, artists or venues" aria-label="Search events and profiles"><kbd>↵</kbd></label>
         </section>
         <p class="kicker" id="workspace-date"></p>
         <h1 class="display">Life is short.<br>Xperienze it.</h1>
@@ -272,15 +273,15 @@
         <h3 class="form-section-title">Ticket types</h3>
         <div class="ticket-tier-fields">
           <div class="form-pair">
-            <label class="field">Regular price (KES)<input class="input" name="regularPrice" type="number" min="1" max="10000000" step="50" value="1500" required></label>
+            <label class="field">Regular price (KES)<input class="input" name="regularPrice" type="number" min="100" max="10000000" step="100" value="1500" required></label>
             <label class="field">Regular capacity<input class="input" name="regularCapacity" type="number" min="1" max="20000" value="200" required></label>
           </div>
           <div class="form-pair">
-            <label class="field">VIP price (KES)<input class="input" name="vipPrice" type="number" min="1" max="10000000" step="50" placeholder="Optional"></label>
+            <label class="field">VIP price (KES)<input class="input" name="vipPrice" type="number" min="100" max="10000000" step="100" placeholder="Optional"></label>
             <label class="field">VIP capacity<input class="input" name="vipCapacity" type="number" min="1" max="20000" placeholder="Optional"></label>
           </div>
           <div class="form-pair">
-            <label class="field">VVIP price (KES)<input class="input" name="vvipPrice" type="number" min="1" max="10000000" step="50" placeholder="Optional"></label>
+            <label class="field">VVIP price (KES)<input class="input" name="vvipPrice" type="number" min="100" max="10000000" step="100" placeholder="Optional"></label>
             <label class="field">VVIP capacity<input class="input" name="vvipCapacity" type="number" min="1" max="20000" placeholder="Optional"></label>
           </div>
         </div>
@@ -298,14 +299,7 @@
         <button class="close" id="close-auth-dialog" type="button" aria-label="Close">×</button>
       </header>
       <button id="google-sign-in" type="button" class="ghost wide">Continue with Google</button>
-      <p class="divider">Email verification</p>
-      <div id="email-code-field" hidden>
-        <label class="field" for="organizer-code">6-digit code</label>
-        <div class="inline-field">
-          <input class="input" id="organizer-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-          <button id="confirm-email-code" class="primary" type="button">Verify</button>
-        </div>
-      </div>
+      <p class="note">Organizers sign in securely with Google. Event discovery and ticket links are open to everyone.</p>
       <p id="auth-status" class="status" role="status" aria-live="polite">Sign in to create events.</p>
     </dialog>
 

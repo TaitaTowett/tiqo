@@ -9,7 +9,6 @@ let firestore = null;
 let authApi = null;
 let dbApi = null;
 let verifiedOrganizer = null;
-let emailVerifiedUid = null;
 let pendingAction = null;
 let onCloudEvents = () => {};
 let onCloudProfiles = () => {};
@@ -19,7 +18,7 @@ let firebaseReadyResolve = () => {};
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
   const providers = new Set((user.providerData || []).map(({ providerId }) => providerId));
-  return providers.has("google.com") && user.emailVerified === true && emailVerifiedUid === user.uid;
+  return providers.has("google.com") && user.emailVerified === true;
 }
 
 export function getVerifiedOrganizer() {
@@ -183,18 +182,6 @@ async function signInWithGoogle() {
   }
 }
 
-async function confirmEmailCode() {
-  const code = document.getElementById("organizer-code").value.trim();
-  const user = firebaseAuth?.currentUser;
-  if (!user?.email || !/^\d{6}$/.test(code)) { setAuthStatus("Enter the 6-digit code sent to your email."); return; }
-  try {
-    const response = await fetch("/api/otp-verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email, code }) });
-    const result = await response.json();
-    if (!response.ok || !result.verified) throw new Error(result.error || "Code verification failed.");
-    emailVerifiedUid = user.uid; verifiedOrganizer = user; updateOrganizerButton(user); closeOrganizerDialog();
-    const action = pendingAction; pendingAction = null; if (action) action();
-  } catch (error) { setAuthStatus(error.message || "That code could not be verified."); }
-}
 async function signOutOrganizer() {
   if (!firebaseAuth || !authApi) {
     openOrganizerDialog("Sign-in is not configured for this build yet.");
@@ -218,7 +205,6 @@ function wireAuthDialog() {
   });
 document.getElementById("google-sign-in").addEventListener("click", signInWithGoogle);
 
-  document.getElementById("confirm-email-code").addEventListener("click", confirmEmailCode);
   document.getElementById("organizer-auth-button").addEventListener("click", () => {
     if (verifiedOrganizer) signOutOrganizer();
     else openOrganizerDialog();
@@ -242,13 +228,6 @@ async function startFirebase() {
 
     authLibrary.onAuthStateChanged(firebaseAuth, async (user) => {
       verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
-      if (user?.emailVerified && !emailVerifiedUid) {
-        const dialog = document.getElementById("organizer-auth-dialog");
-        if (!dialog.open) dialog.showModal();
-        document.getElementById("email-code-field").hidden = false;
-        setAuthStatus(`Sending verification code to ${user.email}…`);
-        void fetch("/api/otp-send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email }) }).then(async (response) => { const result = await response.json(); setAuthStatus(response.ok ? `Code sent to ${user.email}. It expires in 5 minutes.` : result.error || "Could not send code."); }).catch(() => setAuthStatus("Could not send code. Check email configuration."));
-      }
       updateOrganizerButton(verifiedOrganizer);
       if (user && !verifiedOrganizer) {
         setAuthStatus("Complete email verification to finish organizer sign-in.");

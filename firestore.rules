@@ -1,13 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only accounts that proved ownership of a phone number or a verified
-    // Google email may write. The same check is mirrored in app.js.
+    // Event and organizer writes require a verified Google organizer account.
     function verifiedOrganizer() {
       return request.auth != null && (
-        (request.auth.token.firebase.sign_in_provider == 'phone' &&
-          request.auth.token.phone_number is string &&
-          request.auth.token.phone_number.size() > 0) ||
         (request.auth.token.firebase.sign_in_provider == 'google.com' &&
           request.auth.token.email_verified == true)
       );
@@ -18,7 +14,7 @@ service cloud.firestore {
         tier.keys().hasAll(['id', 'name', 'price', 'capacity']) &&
         tier.keys().hasOnly(['id', 'name', 'price', 'capacity']) &&
         tier.id == expectedId && tier.name == expectedName &&
-        tier.price is int && tier.price >= 1 && tier.price <= 10000000 &&
+        tier.price is int && tier.price >= 100 && tier.price <= 10000000 && tier.price % 100 == 0 &&
         tier.capacity is int && tier.capacity >= 1 && tier.capacity <= 20000;
     }
 
@@ -52,7 +48,7 @@ service cloud.firestore {
         data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
         data.date >= '2024-01-01' && data.date <= '2100-12-31' &&
         data.time is string && data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
-        data.price is int && data.price >= 0 && data.price <= 10000000 &&
+        data.price is int && data.price >= 100 && data.price <= 10000000 && data.price % 100 == 0 &&
         data.capacity is int && data.capacity >= 1 && data.capacity <= 20000 &&
         validTicketTiers(data) &&
         data.icon is string && data.icon.size() <= 8 &&
