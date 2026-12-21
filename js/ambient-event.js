@@ -43,19 +43,19 @@ export function startAmbientEventGraphics() {
   function drawSpectrum(t) {
     const count = Math.min(72, Math.max(36, Math.floor(width / 18)));
     const centerX = width * 0.5;
-    const baseline = height * 0.9;
+    const baseline = height * 0.86;
     const spacing = Math.min(11, width * 0.72 / count);
     const startX = centerX - spacing * count / 2;
     for (let i = 0; i < count; i += 1) {
       const wave = Math.abs(Math.sin(i * 0.27 + t * 1.2) * Math.cos(i * 0.11 - t * 0.7));
-      const heightPx = 8 + wave * (height < 650 ? 78 : 120);
-      const fade = 0.22 + 0.4 * Math.sin((i / count) * Math.PI);
+      const heightPx = 12 + wave * (height < 650 ? 96 : 148);
+      const fade = 0.32 + 0.48 * Math.sin((i / count) * Math.PI);
       ctx.fillStyle = `rgba(255, 90, 31, ${fade})`;
       ctx.beginPath();
       ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(3, spacing * 0.56), heightPx, 4);
       ctx.fill();
     }
-    ctx.strokeStyle = "rgba(255,90,31,.13)";
+    ctx.strokeStyle = "rgba(255,90,31,.34)";
     ctx.beginPath();
     ctx.moveTo(startX, baseline + 2);
     ctx.lineTo(startX + spacing * count, baseline + 2);
@@ -72,16 +72,16 @@ export function startAmbientEventGraphics() {
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     const glow = ctx.createRadialGradient(cx - radius * 0.4, cy - radius * 0.48, 3, cx, cy, radius);
-    glow.addColorStop(0, "rgba(255,255,255,.62)");
-    glow.addColorStop(1, "rgba(255,90,31,.075)");
+    glow.addColorStop(0, "rgba(255,90,31,.12)");
+    glow.addColorStop(1, "rgba(255,90,31,.035)");
     ctx.fillStyle = glow;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,90,31,.32)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255,90,31,.62)";
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.clip();
 
-    ctx.strokeStyle = "rgba(37,99,235,.11)";
+    ctx.strokeStyle = "rgba(255,90,31,.3)";
     for (const factor of [-0.55, 0, 0.55]) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, radius * Math.sqrt(1 - factor * factor), radius * 0.22, 0, 0, Math.PI * 2);
@@ -100,14 +100,14 @@ export function startAmbientEventGraphics() {
     }).filter((point) => point.z > -0.18).sort((a, b) => a.z - b.z);
 
     for (const point of projected) {
-      const alpha = 0.5 + (point.z + 0.18) * 0.45;
-      ctx.fillStyle = `rgba(71,85,105,${alpha})`;
-      ctx.font = `${point.z > 0.55 ? 11 : 9}px system-ui, sans-serif`;
+      const alpha = 0.72 + (point.z + 0.18) * 0.28;
+      ctx.fillStyle = `rgba(124,45,18,${alpha})`;
+      ctx.font = `${point.z > 0.55 ? 12 : 10}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.fillText(point.name, point.x, point.y, radius * 0.72);
     }
     ctx.restore();
-    ctx.fillStyle = "rgba(71,85,105,.52)";
+    ctx.fillStyle = "rgba(124,45,18,.82)";
     ctx.font = "700 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("KENYA · 47 COUNTIES", cx, cy + radius + 18);
