@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#050708">
     <meta name="description" content="Xperienze — Life is short. Xperienze it. Discover and create events at xperienze.co.ke.">
     <title>Xperienze — Life is short. Xperienze it.</title>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://apis.google.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com; connect-src 'self' https://*.netlify.app https://*.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://www.google.com https://www.recaptcha.net https://apis.google.com https://accounts.google.com; frame-src https://www.google.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com https://*.firebaseapp.com">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://apis.google.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.netlify.app https://*.vercel.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://www.googleapis.com https://www.google.com https://www.recaptcha.net https://apis.google.com https://accounts.google.com; frame-src https://www.google.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com https://*.firebaseapp.com">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <link rel="canonical" href="https://xperienze.co.ke/">
     <link rel="icon" type="image/svg+xml" href="./logo.svg">
@@ -47,8 +47,8 @@
     <main class="stage">
       <section class="page active" id="view-overview">
         <section class="ecosystem-hero">
-          <div class="eco-top"><a class="eco-brand" href="./">XPERIENZE</a><span class="ai-powered">● AI powered</span></div>
-          <h1>Experiences, without limits.</h1><p>Discover. Create. Experience.</p>
+          <div class="eco-top"><a class="eco-brand" href="./">XPERIENZE</a></div>
+          <h1>Life is short.<br>Xperienze it.</h1>
           <div class="eco-grid">
             <button type="button" class="eco-tile eco-events" data-open-view="events"><span class="eco-index">01 / EXPLORE</span><b>Events</b><span>Discover nights, culture and experiences near you ↗</span></button>
             <button type="button" class="eco-tile eco-profiles" data-open-view="profiles"><span class="eco-index">02 / PEOPLE</span><b>Profiles</b><span>Meet the people and communities behind it ↗</span></button>
@@ -57,9 +57,6 @@
           </div><div class="eco-banner">Your next experience starts here.</div>
           <div class="eco-contact"><span>Let’s make something memorable</span><a class="eco-contact-button" href="tel:0739478556">Contact us <span>↗</span></a><a href="tel:0739478556">0739478556</a><a href="mailto:xpereienze@gmail.com">xpereienze@gmail.com</a></div>
         </section>
-        <p class="kicker" id="workspace-date"></p>
-        <h1 class="display">Life is short.<br>Xperienze it.</h1>
-
         <div class="stats">
           <div class="stat stat-lead"><span class="stat-label">Gross sales</span><strong id="metric-gross">—</strong></div>
           <div class="stat"><span class="stat-label">Tickets</span><strong id="metric-tickets">—</strong></div>
@@ -88,6 +85,7 @@
         <header class="page-head">
           <div>
             <p class="kicker" id="shared-event-category"></p>
+            <img id="shared-event-logo" class="shared-event-logo" alt="" hidden>
             <h1 class="title" id="shared-event-name">Event</h1>
             <p class="lead" id="shared-event-meta"></p>
           </div>
@@ -263,6 +261,7 @@
           <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
         </header>
         <label class="field">Name<input class="input" name="name" required maxlength="80" placeholder="Nairobi Design Week"></label>
+        <label class="field">Event logo URL (optional)<input class="input" name="logoUrl" type="url" maxlength="1000" placeholder="https://example.com/event-logo.png"></label>
         <div class="form-pair">
           <label class="field">Type
             <select class="input" name="category">

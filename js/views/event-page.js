@@ -47,6 +47,12 @@ export function renderSharedEvent(eventId) {
   tierSelect.value = tiers[0]?.id || "regular";
   quantity.value = "1";
   text("shared-event-category", event.category || "Event");
+  const logo = document.getElementById("shared-event-logo");
+  if (logo) {
+    logo.hidden = !event.logoUrl;
+    if (event.logoUrl) logo.src = event.logoUrl;
+    else logo.removeAttribute("src");
+  }
   text("shared-event-name", event.name);
   text("shared-event-meta", `${dateLabel(event.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${event.time}`);
   text("shared-event-venue", event.venue);

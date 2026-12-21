@@ -108,6 +108,7 @@ export async function createCloudEvent(entry) {
     name: entry.name,
     category: entry.category,
     venue: entry.venue,
+    logoUrl: entry.logoUrl || "",
     date: entry.date,
     time: entry.time,
     price: entry.price,

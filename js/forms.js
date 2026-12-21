@@ -13,7 +13,7 @@ import {
 import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer } from "./auth.js";
 import { setView } from "./router.js";
 import { toast } from "./ui.js";
-import { renderAll } from "./views/index.js";
+import { renderAll, setActiveView } from "./views/index.js";
 import { showReceipt } from "./views/receipt.js";
 import { pendingAiEvent, takeAiEvent } from "./views/ai.js";
 
@@ -44,6 +44,7 @@ function readEventForm(form) {
     venue: String(values.get("venue") || "").trim(),
     date: String(values.get("date") || ""),
     time: String(values.get("time") || ""),
+    logoUrl: String(values.get("logoUrl") || "").trim(),
     price: Number(values.get("regularPrice")),
     capacity: 0,
     icon: "✦"
@@ -72,6 +73,7 @@ function readEventForm(form) {
   entry.capacity = ticketTiers.reduce((total, tier) => total + tier.capacity, 0);
   const valid = entry.name.length > 0 && entry.name.length <= 80
     && entry.venue.length > 0 && entry.venue.length <= 160
+    && (!entry.logoUrl || (entry.logoUrl.length <= 1000 && /^https:\/\//i.test(entry.logoUrl)))
     && EVENT_CATEGORIES.has(entry.category)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
@@ -88,12 +90,13 @@ async function saveEvent(entry) {
     if (!isCloudReady()) throw new Error("Cloud database is still connecting. Please try again in a moment.");
     const id = await createCloudEvent(entry);
     addEvent({ ...entry, id, organizerId: organizer.uid });
+    setActiveView("events");
     renderAll();
     document.dispatchEvent(new CustomEvent("xperienze:events-updated"));
     const form = document.getElementById("event-form");
     form.reset();
     closeDialog("event-dialog");
-    toast("Event created.");
+    toast(`“${entry.name}” was saved and is ready to share.`);
     setView("events");
   } catch (error) {
     console.warn("Event creation failed", error);

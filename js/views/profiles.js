@@ -148,9 +148,9 @@ export function openProfileView(slug) {
     const upcoming = events.filter((event) => event.date >= today);
     const previous = events.filter((event) => event.date < today).reverse();
     const card = (event) => h("article", { class: "organizer-event-card" },
-      h("div", { class: "organizer-event-art", text: event.icon || "✦" }), h("h4", { text: event.name }),
+      event.logoUrl ? h("img", { class: "organizer-event-art", src: event.logoUrl, alt: `${event.name} logo`, loading: "lazy" }) : h("div", { class: "organizer-event-art", text: event.icon || "✦" }), h("h4", { text: event.name }),
       h("p", { text: event.venue || "Venue to be announced" }), h("strong", { text: `From ${money(event.price || 0)}` }),
-      h("a", { class: "primary", href: `?event=${encodeURIComponent(event.id || event.name)}`, text: "Book Now" }));
+      h("a", { class: "primary", href: `?event=${encodeURIComponent(event.name)}`, text: "Book Now" }));
     replaceChildren(eventsList,
       events.length
         ? h("div", { class: "organizer-page" },

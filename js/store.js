@@ -178,7 +178,7 @@ export function removeProfile(uid) {
 
 export function eventLinkKey(event) {
   if (!event) return "";
-  return slugifyName(event.id && /^[a-z0-9-]+$/.test(String(event.id)) ? event.id : event.name);
+  return event.name;
 }
 
 export function getTicketTiers(event) {
