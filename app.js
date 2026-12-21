@@ -152,18 +152,31 @@ function renderDateKicker() {
   document.getElementById("workspace-date").textContent = `${today} · NAIROBI`;
 }
 
+function bootStep(label, action) {
+  try { action(); }
+  catch (error) { console.error(`Xperienze could not initialize ${label}`, error); }
+}
+
 function boot() {
-  renderDateKicker();
-  startSnow();
-  wireNavigation();
-  wireFilters();
-  wireExports();
-  wireRowActions();
-  wireEventPage();
-  initForms();
-  initProfileBuilder();
-  initAi();
-  document.getElementById("validate-ticket")?.addEventListener("click", openReceiptValidator);
+  // Wire sign-in first so a later view failure cannot disable organizer access.
+  bootStep("Google sign-in", () => initAuth({
+    onCloudEvents: (events) => {
+      replaceData({ events, transactions: [], pos: [] });
+      renderAll();
+      if (sharedEventId()) renderSharedEvent(sharedEventId());
+    }
+  }));
+  bootStep("date", renderDateKicker);
+  bootStep("background motion", startSnow);
+  bootStep("navigation", wireNavigation);
+  bootStep("search and filters", wireFilters);
+  bootStep("exports", wireExports);
+  bootStep("row actions", wireRowActions);
+  bootStep("event page", wireEventPage);
+  bootStep("event forms", initForms);
+  bootStep("profiles", initProfileBuilder);
+  bootStep("Xperienze AI", initAi);
+  bootStep("ticket validation", () => document.getElementById("validate-ticket")?.addEventListener("click", openReceiptValidator));
   setActiveView("overview");
   renderAll();
 
@@ -174,13 +187,6 @@ function boot() {
     renderSharedEvent(eventId);
   }
 
-  initAuth({
-    onCloudEvents: (events) => {
-      replaceData({ events, transactions: [], pos: [] });
-      renderAll();
-      if (sharedEventId()) renderSharedEvent(sharedEventId());
-    }
-  });
 }
 
 boot();

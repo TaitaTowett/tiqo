@@ -167,6 +167,10 @@ export async function saveCloudOrganizerProfile(profile) {
 }
 
 async function signInWithGoogle() {
+  if ((!firebaseAuth || !authApi) && firebaseReady) {
+    setAuthStatus("Connecting to Google sign-in…");
+    await firebaseReady;
+  }
   if (!firebaseAuth || !authApi) {
     setAuthStatus(signInFailureMessage());
     return;
@@ -176,8 +180,14 @@ async function signInWithGoogle() {
     provider.setCustomParameters({ prompt: "select_account" });
     await authApi.signInWithPopup(firebaseAuth, provider);
   } catch (error) {
-    console.warn("Google sign-in did not complete", error);
-    setAuthStatus(signInFailureMessage());
+    console.error("Google sign-in did not complete", error);
+    const messages = {
+      "auth/unauthorized-domain": "This site is not on Firebase’s Authorized domains list.",
+      "auth/popup-blocked": "Allow popups for this site, then try Google sign-in again.",
+      "auth/operation-not-allowed": "Google sign-in is disabled in Firebase Authentication settings.",
+      "auth/network-request-failed": "Could not reach Google sign-in. Check your connection and try again."
+    };
+    setAuthStatus(messages[error?.code] || `${signInFailureMessage()} ${error?.code || ""}`.trim());
   }
 }
 
