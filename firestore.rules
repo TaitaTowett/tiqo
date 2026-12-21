@@ -4,8 +4,7 @@ service cloud.firestore {
     // Event and organizer writes require a verified Google organizer account.
     function verifiedOrganizer() {
       return request.auth != null && (
-        (request.auth.token.firebase.sign_in_provider == 'google.com' &&
-          request.auth.token.email_verified == true)
+        request.auth.token.firebase.sign_in_provider == 'google.com'
       );
     }
 

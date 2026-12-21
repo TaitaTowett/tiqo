@@ -1,6 +1,5 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { money } from "../format.js";
-import { requireOrganizer } from "../auth.js";
 
 const AI_STORAGE_KEY = "tiqo.ai-chat.v1";
 
@@ -268,7 +267,6 @@ function messageBubble(role, content, isAiEvent = false, aiEvent = null) {
 }
 
 export function openAiDialog() {
-  requireOrganizer(() => {
     const dialog = document.getElementById("ai-dialog");
     const holder = document.getElementById("ai-chat-holder");
     if (!dialog || !holder) return;
@@ -361,7 +359,6 @@ export function openAiDialog() {
     scrollBottom();
 
     if (!dialog.open) dialog.showModal();
-  });
 }
 
 export function initAi() {

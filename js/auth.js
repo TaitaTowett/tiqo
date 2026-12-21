@@ -18,7 +18,7 @@ let firebaseReadyResolve = () => {};
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
   const providers = new Set((user.providerData || []).map(({ providerId }) => providerId));
-  return providers.has("google.com") && user.emailVerified === true;
+  return providers.has("google.com");
 }
 
 export function getVerifiedOrganizer() {
@@ -35,7 +35,7 @@ function setAuthStatus(message) {
 }
 
 function signInFailureMessage() {
-  return "We couldn't complete sign-in. Please try again or use another sign-in option.";
+  return "Google sign-in did not finish. Check the popup, internet connection, and Firebase Authorized domains, then try again.";
 }
 
 function updateOrganizerButton(user) {
@@ -230,12 +230,12 @@ async function startFirebase() {
       verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
       updateOrganizerButton(verifiedOrganizer);
       if (user && !verifiedOrganizer) {
-        setAuthStatus("Complete email verification to finish organizer sign-in.");
+        setAuthStatus("Use the Google button to sign in with a Google account.");
         return;
       }
       if (verifiedOrganizer) {
         closeOrganizerDialog();
-        setAuthStatus("Your account is verified.");
+        setAuthStatus("Signed in with Google.");
         const action = pendingAction;
         pendingAction = null;
         if (action) action();
