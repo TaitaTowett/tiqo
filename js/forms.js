@@ -8,9 +8,10 @@ import {
   getData,
   getEvent,
   getTicketTiers,
+  replaceEvent,
   persist
 } from "./store.js";
-import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer } from "./auth.js";
+import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer, updateCloudEvent } from "./auth.js";
 import { setView } from "./router.js";
 import { toast } from "./ui.js";
 import { renderAll, setActiveView } from "./views/index.js";
@@ -21,6 +22,7 @@ const EVENT_CATEGORIES = new Set(["Conference", "Concert", "Festival", "Sports",
 const MAX_TICKETS = 20;
 const MAX_PRICE = 10000000;
 const MAX_CAPACITY = 20000;
+let editingEventId = null;
 
 function dialog(id) {
   return document.getElementById(id);
@@ -109,27 +111,37 @@ async function saveEvent(entry) {
     const organizer = getVerifiedOrganizer();
     if (!organizer) throw new Error("Sign in with Google as an organizer to create events.");
     if (!isCloudReady()) throw new Error("Cloud database is still connecting. Please try again in a moment.");
-    const id = await createCloudEvent(entry);
-    addEvent({ ...entry, id, organizerId: organizer.uid });
+    let saved;
+    if (editingEventId) {
+      const current = getEvent(editingEventId);
+      if (current && !entry.logoUrl) entry.logoUrl = current.logoUrl || "";
+      saved = await updateCloudEvent(editingEventId, entry);
+      replaceEvent(editingEventId, saved);
+    } else {
+      const id = await createCloudEvent(entry);
+      saved = addEvent({ ...entry, id, organizerId: organizer.uid });
+    }
     setActiveView("events");
     renderAll();
     document.dispatchEvent(new CustomEvent("xperienze:events-updated"));
     const form = document.getElementById("event-form");
     form.reset();
     closeDialog("event-dialog");
-    toast(`“${entry.name}” was saved and is ready to share.`);
+    toast(editingEventId ? `“${entry.name}” was updated.` : `“${entry.name}” was saved and is ready to share.`);
+    editingEventId = null;
+    document.querySelector("#event-form button[type='submit']").textContent = "Create event";
     setView("events");
   } catch (error) {
-    console.warn("Event creation failed", error);
+    console.warn(editingEventId ? "Event update failed" : "Event creation failed", error);
     const message = error?.code === "permission-denied"
-      ? "Firestore rejected this event. Deploy the latest firestore.rules and sign in with Google again."
+      ? "Firestore denied this change. Confirm that you are signed in as this event’s organizer and the latest rules are deployed."
       : error?.code === "unavailable"
         ? "Firestore is temporarily unavailable. Your event was not saved; please retry."
         : error?.message || "Could not save the event. Check your sign-in and try again.";
     toast(message);
     if (status) status.textContent = message;
   } finally {
-    if (submit) { submit.disabled = false; submit.textContent = "Create event"; }
+    if (submit) { submit.disabled = false; submit.textContent = editingEventId ? "Save changes" : "Create event"; }
   }
 }
 
@@ -244,6 +256,10 @@ function handleConnectionSubmit(event) {
 export function initForms() {
   document.getElementById("eco-create")?.addEventListener("click", () => document.getElementById("ai-button")?.click());
   const beginEventCreation = () => {
+      editingEventId = null;
+      document.getElementById("event-form").reset();
+      document.getElementById("event-form-status").textContent = "";
+      document.querySelector("#event-form button[type='submit']").textContent = "Create event";
       openDialog("event-dialog");
       const suggestion = takeAiEvent();
       if (suggestion) {
@@ -288,5 +304,36 @@ export function initForms() {
     button.addEventListener("click", () => {
       button.closest("dialog")?.close();
     });
+  });
+}
+
+export function editEventFromId(eventId) {
+  requireOrganizer(() => {
+    const item = getEvent(eventId);
+    const organizer = getVerifiedOrganizer();
+    if (!item) { toast("This event could not be found. Refresh the Events list and try again."); return; }
+    if (item.organizerId !== organizer?.uid) { toast("Only the event’s organizer can edit its details."); return; }
+    editingEventId = item.id;
+    const form = document.getElementById("event-form");
+    form.reset();
+    form.elements.namedItem("name").value = item.name || "";
+    form.elements.namedItem("description").value = item.description || "";
+    form.elements.namedItem("category").value = item.category || "Other";
+    form.elements.namedItem("date").value = item.date || "";
+    form.elements.namedItem("time").value = item.time || "09:00";
+    form.elements.namedItem("venue").value = item.venue || "";
+    form.elements.namedItem("regularPrice").value = item.price || "";
+    form.elements.namedItem("ticketsSold").value = item.ticketsSold || 0;
+    const tiers = item.ticketTiers || [{ id: "regular", price: item.price, capacity: item.capacity }];
+    for (const tier of ["regular", "vip", "vvip"]) {
+      const configured = tiers.find((value) => value.id === tier);
+      const price = form.elements.namedItem(`${tier}Price`);
+      const capacity = form.elements.namedItem(`${tier}Capacity`);
+      if (price) price.value = configured?.price ?? "";
+      if (capacity) capacity.value = configured?.capacity ?? "";
+    }
+    document.getElementById("event-form-status").textContent = item.logoUrl ? "Current logo is saved. Choose another JPEG or PNG to replace it." : "";
+    document.querySelector("#event-form button[type='submit']").textContent = "Save changes";
+    openDialog("event-dialog");
   });
 }

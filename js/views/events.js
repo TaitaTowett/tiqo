@@ -32,6 +32,7 @@ export function renderEvents() {
     h("td", { class: "num", text: `${number(eventTickets(event.id))} / ${number(event.capacity)}` }),
     h("td", { class: "num", text: money(eventSales(event.id)) }),
     h("td", { class: "num" },
+      h("button", { class: "link", type: "button", dataset: { editEvent: event.id } }, "Edit"),
       h("button", { class: "link", type: "button", dataset: { copyEvent: eventLinkKey(event) } }, "Copy link")
     )
   ));

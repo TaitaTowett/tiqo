@@ -124,6 +124,28 @@ export async function createCloudEvent(entry) {
   return eventRef.id;
 }
 
+export async function updateCloudEvent(eventId, entry) {
+  if (!firestore || !dbApi || !verifiedOrganizer) throw new Error("Sign in with Google as the event organizer to edit this event.");
+  const ref = dbApi.doc(firestore, "events", eventId);
+  const current = await dbApi.getDoc(ref);
+  if (!current.exists()) throw new Error("This event no longer exists. Refresh the events list and try again.");
+  if (current.data().organizerId !== verifiedOrganizer.uid) throw new Error("Only the event’s organizer can edit its details.");
+  await dbApi.updateDoc(ref, {
+    name: entry.name,
+    category: entry.category,
+    venue: entry.venue,
+    date: entry.date,
+    time: entry.time,
+    price: entry.price,
+    capacity: entry.capacity,
+    ticketsSold: entry.ticketsSold,
+    description: entry.description,
+    ticketTiers: entry.ticketTiers,
+    ...(entry.logoUrl ? { logoUrl: entry.logoUrl } : { logoUrl: dbApi.deleteField() })
+  });
+  return { ...entry, id: eventId, organizerId: verifiedOrganizer.uid, createdAt: current.data().createdAt };
+}
+
 export async function saveCloudOrganizerProfile(profile) {
   if (!firestore || !dbApi || !verifiedOrganizer) {
     throw new Error("Verified organizer sign-in is required.");

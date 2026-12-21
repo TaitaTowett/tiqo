@@ -1,6 +1,6 @@
 import { initAuth } from "./js/auth.js";
 import { downloadCsv } from "./js/format.js";
-import { initForms } from "./js/forms.js";
+import { editEventFromId, initForms } from "./js/forms.js";
 import { setView } from "./js/router.js";
 import { startSnow } from "./js/snow.js";
 import { debounce } from "./js/dom.js";
@@ -112,6 +112,11 @@ function wireExports() {
 
 function wireRowActions() {
   document.addEventListener("click", async (event) => {
+    const editButton = event.target.closest("[data-edit-event]");
+    if (editButton) {
+      editEventFromId(editButton.dataset.editEvent);
+      return;
+    }
     const copyButton = event.target.closest("[data-copy-event]");
     if (copyButton) {
       const url = new URL(window.location.href);

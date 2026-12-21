@@ -283,6 +283,13 @@ export function addEvent(event) {
   return next;
 }
 
+export function replaceEvent(eventId, updates) {
+  const index = data.events.findIndex((event) => event.id === eventId);
+  if (index < 0) return null;
+  data.events[index] = { ...data.events[index], ...updates, id: eventId };
+  return data.events[index];
+}
+
 export function addSale(sale) {
   const next = {
     ...sale,
