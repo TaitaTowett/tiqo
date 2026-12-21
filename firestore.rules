@@ -39,7 +39,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'category', 'venue', 'date', 'time', 'price',
-          'capacity', 'icon', 'organizerId', 'createdAt', 'ticketTiers', 'logoUrl'
+          'capacity', 'icon', 'organizerId', 'createdAt', 'ticketTiers', 'logoUrl', 'description', 'ticketsSold'
         ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
         data.category in ['Conference', 'Concert', 'Festival', 'Sports', 'Class', 'Community', 'Food & drink', 'Other'] &&
@@ -52,6 +52,8 @@ service cloud.firestore {
         validTicketTiers(data) &&
         data.icon is string && data.icon.size() <= 8 &&
         (!data.keys().hasAny(['logoUrl']) || (data.logoUrl is string && data.logoUrl.size() <= 1000 && data.logoUrl.matches('^https://.*$'))) &&
+        (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 500)) &&
+        (!data.keys().hasAny(['ticketsSold']) || (data.ticketsSold is int && data.ticketsSold >= 0 && data.ticketsSold <= data.capacity)) &&
         data.organizerId is string &&
         data.createdAt is timestamp;
     }

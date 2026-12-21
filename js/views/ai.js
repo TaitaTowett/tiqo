@@ -83,6 +83,22 @@ function buildAiEvent(theme, category) {
   return { name, category, venue, ticketTiers: tiers, theme };
 }
 
+function draftFromPrompt(prompt) {
+  if (!/kenco\s*scf/i.test(prompt)) return null;
+  return {
+    name: "KENCO SCF",
+    category: "Conference",
+    venue: "Silver Springs Hotel, Hurlingham, Nairobi",
+    date: "2026-12-23",
+    time: "09:00",
+    price: 2000,
+    capacity: 100,
+    ticketsSold: 28,
+    description: "28 tickets were sold before this event was listed.",
+    ticketTiers: [{ id: "regular", name: "Regular", price: 2000, capacity: 100 }]
+  };
+}
+
 function aiEventToText(event) {
   const tiersText = event.ticketTiers
     .map((t) => `• ${t.name}: ${money(t.price)} × ${t.capacity} seats`)
@@ -245,9 +261,17 @@ function messageBubble(role, content, isAiEvent = false, aiEvent = null) {
         const name = form.elements.namedItem("name");
         const cat = form.elements.namedItem("category");
         const venue = form.elements.namedItem("venue");
+        const date = form.elements.namedItem("date");
+        const time = form.elements.namedItem("time");
+        const description = form.elements.namedItem("description");
+        const ticketsSold = form.elements.namedItem("ticketsSold");
         if (name) name.value = aiEvent.name || "";
         if (cat) cat.value = aiEvent.category || "Other";
         if (venue) venue.value = aiEvent.venue || "";
+        if (date) date.value = aiEvent.date || "";
+        if (time) time.value = aiEvent.time || "09:00";
+        if (description) description.value = aiEvent.description || "";
+        if (ticketsSold) ticketsSold.value = aiEvent.ticketsSold || 0;
         const tierInputs = form.querySelectorAll(".ticket-tier-fields input");
         const tiers = aiEvent.ticketTiers || [];
         tierInputs.forEach((input) => {
@@ -322,13 +346,16 @@ export function openAiDialog() {
       scrollBottom();
 
       try {
-        const response = aiResponse(value);
+        const preparedDraft = draftFromPrompt(value);
+        const response = preparedDraft
+          ? `Suggested event: ${preparedDraft.name}\n${preparedDraft.category} at ${preparedDraft.venue}\n23 December 2026 at 9:00 AM\nKES 2,000 · capacity 100 · 28 already sold\n\nApply this event draft to the creation form?`
+          : aiResponse(value);
         const isEvent = /Suggested event:/.test(response);
         let aiEvent = null;
         if (isEvent) {
           const category = extractCategory(value) || "Other";
           const theme = extractTheme(value);
-          aiEvent = buildAiEvent(theme, category);
+          aiEvent = preparedDraft || buildAiEvent(theme, category);
         }
         const botMsg = { role: "bot", content: response, isAiEvent: !!aiEvent, aiEvent };
         messages.push(botMsg);

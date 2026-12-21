@@ -113,31 +113,15 @@ export async function createCloudEvent(entry) {
     time: entry.time,
     price: entry.price,
     capacity: entry.capacity,
+    ticketsSold: entry.ticketsSold || 0,
+    description: entry.description || "",
     ticketTiers: entry.ticketTiers,
     icon: entry.icon,
     organizerId: verifiedOrganizer.uid,
     createdAt: dbApi.serverTimestamp()
   };
-  const baseSlug = entry.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "event";
-  for (let suffix = 1; suffix < 100; suffix += 1) {
-    const slug = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`;
-    const eventRef = dbApi.doc(firestore, "events", slug);
-    try {
-      await dbApi.runTransaction(firestore, async (transaction) => {
-        const existing = await transaction.get(eventRef);
-        if (existing.exists()) throw new Error("An event with this name already exists. Choose a distinct event name.");
-        transaction.set(eventRef, record);
-      });
-      return slug;
-    } catch (error) {
-      if (error?.message?.includes("An event with this name already exists")) continue;
-      const existing = await dbApi.getDoc(eventRef);
-      if (existing.exists()) continue;
-      throw error;
-    }
-  }
-  throw new Error("Could not create a unique event link. Add a distinctive word to the event name.");
+  const eventRef = await dbApi.addDoc(dbApi.collection(firestore, "events"), record);
+  return eventRef.id;
 }
 
 export async function saveCloudOrganizerProfile(profile) {

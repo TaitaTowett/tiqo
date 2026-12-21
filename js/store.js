@@ -198,12 +198,15 @@ export function eventSales(eventId) {
 }
 
 export function eventTickets(eventId, tierId = null) {
-  return completedTransactions()
+  const recorded = completedTransactions()
     .filter((transaction) => transaction.eventId === eventId
       && (tierId === null
         || transaction.ticketTierId === tierId
         || (tierId === "regular" && !transaction.ticketTierId)))
     .reduce((total, transaction) => total + Number(transaction.quantity), 0);
+  const event = getEvent(eventId);
+  const advanceSold = tierId === null || tierId === "regular" ? Number(event?.ticketsSold || 0) : 0;
+  return recorded + advanceSold;
 }
 
 export function totalSales() {

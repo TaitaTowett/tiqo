@@ -264,6 +264,7 @@
           <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
         </header>
         <label class="field">Name<input class="input" name="name" required maxlength="80" placeholder="Nairobi Design Week"></label>
+        <label class="field">Description<input class="input" name="description" maxlength="500" placeholder="What should guests know?"></label>
         <label class="field">Event logo URL (optional)<input class="input" name="logoUrl" type="url" maxlength="1000" placeholder="https://example.com/event-logo.png"></label>
         <div class="form-pair">
           <label class="field">Type
@@ -284,6 +285,10 @@
             <label class="field">Regular price (KES)<input class="input" name="regularPrice" type="number" min="100" max="10000000" step="100" value="1500" required></label>
             <label class="field">Regular capacity<input class="input" name="regularCapacity" type="number" min="1" max="20000" value="200" required></label>
           </div>
+        <div class="form-pair">
+          <label class="field">Already sold<input class="input" name="ticketsSold" type="number" min="0" max="20000" value="0" required></label>
+          <p class="note">Use this for tickets sold before listing here.</p>
+        </div>
           <div class="form-pair">
             <label class="field">VIP price (KES)<input class="input" name="vipPrice" type="number" min="100" max="10000000" step="100" placeholder="Optional"></label>
             <label class="field">VIP capacity<input class="input" name="vipCapacity" type="number" min="1" max="20000" placeholder="Optional"></label>

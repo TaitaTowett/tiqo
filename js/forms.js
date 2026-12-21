@@ -45,6 +45,8 @@ function readEventForm(form) {
     date: String(values.get("date") || ""),
     time: String(values.get("time") || ""),
     logoUrl: String(values.get("logoUrl") || "").trim(),
+    description: String(values.get("description") || "").trim(),
+    ticketsSold: Number(values.get("ticketsSold") || 0),
     price: Number(values.get("regularPrice")),
     capacity: 0,
     icon: "✦"
@@ -74,13 +76,15 @@ function readEventForm(form) {
   const valid = entry.name.length > 0 && entry.name.length <= 80
     && entry.venue.length > 0 && entry.venue.length <= 160
     && (!entry.logoUrl || (entry.logoUrl.length <= 1000 && /^https:\/\//i.test(entry.logoUrl)))
+    && entry.description.length <= 500
     && EVENT_CATEGORIES.has(entry.category)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
     && Number.isSafeInteger(entry.price) && entry.price >= 100 && entry.price % 100 === 0 && entry.price <= MAX_PRICE
     && !invalidTier && ticketTiers.length >= 1 && ticketTiers.length <= 3
     && Number.isSafeInteger(entry.capacity) && entry.capacity >= 1 && entry.capacity <= MAX_CAPACITY;
-  return valid ? entry : null;
+  const soldIsValid = Number.isSafeInteger(entry.ticketsSold) && entry.ticketsSold >= 0 && entry.ticketsSold <= entry.capacity;
+  return valid && soldIsValid ? entry : null;
 }
 
 async function saveEvent(entry) {
@@ -213,9 +217,17 @@ export function initForms() {
         const name = form.elements.namedItem("name");
         const category = form.elements.namedItem("category");
         const venue = form.elements.namedItem("venue");
+        const date = form.elements.namedItem("date");
+        const time = form.elements.namedItem("time");
+        const description = form.elements.namedItem("description");
+        const ticketsSold = form.elements.namedItem("ticketsSold");
         if (name) name.value = suggestion.name || "";
         if (category) category.value = suggestion.category || "Other";
         if (venue) venue.value = suggestion.venue || "";
+        if (date) date.value = suggestion.date || "";
+        if (time) time.value = suggestion.time || "09:00";
+        if (description) description.value = suggestion.description || "";
+        if (ticketsSold) ticketsSold.value = suggestion.ticketsSold || 0;
         const tierInputs = form.querySelectorAll(".ticket-tier-fields input");
         const tiers = suggestion.ticketTiers || [];
         tierInputs.forEach((input) => {
