@@ -15,6 +15,7 @@ import { initProfileBuilder } from "./js/views/profile-builder.js";
 import { renderSales, setChannelFilter } from "./js/views/sales.js";
 import { showReceipt, openReceiptValidator } from "./js/views/receipt.js";
 import { initAi } from "./js/views/ai.js";
+import { startAmbientEventGraphics } from "./js/ambient-event.js";
 
 const DATE_OPTIONS = { timeZone: "Africa/Nairobi", weekday: "long", day: "numeric", month: "long" };
 
@@ -174,6 +175,7 @@ function boot() {
   }));
   bootStep("date", renderDateKicker);
   bootStep("background motion", startSnow);
+  bootStep("event spectrum and county globe", startAmbientEventGraphics);
   bootStep("navigation", wireNavigation);
   bootStep("search and filters", wireFilters);
   bootStep("exports", wireExports);

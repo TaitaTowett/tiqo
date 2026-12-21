@@ -1,5 +1,6 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { money } from "../format.js";
+import { getData } from "../store.js";
 
 const AI_STORAGE_KEY = "tiqo.ai-chat.v1";
 
@@ -84,19 +85,53 @@ function buildAiEvent(theme, category) {
 }
 
 function draftFromPrompt(prompt) {
-  if (!/kenco\s*scf/i.test(prompt)) return null;
+  const source = prompt.trim();
+  const category = extractCategory(source) || (/conference|summit|workshop|scf/i.test(source) ? "Conference" : "Other");
+  const named = source.match(/(?:called|named)\s+["“]?(.+?)["”]?(?=\s+(?:to be hosted|hosted|at|in|on|for|with|from)\b|$)/i);
+  const venueMatch = source.match(/(?:hosted\s+in|venue\s+(?:is|at)|at)\s+(.+?)(?=\s+(?:from|on|with|capacity|price|fee|cost|tickets?)\b|$)/i);
+  const capacity = Number(source.match(/capacity(?:\s+of)?\s*([\d,]+)/i)?.[1]?.replaceAll(",", "")) || 100;
+  const sold = Number(source.match(/([\d,]+)\s+(?:already\s+)?(?:purchased|sold|booked)\s+tickets?/i)?.[1]?.replaceAll(",", "")) || 0;
+  const priceText = source.match(/(?:kes|ksh)\s*([\d,]+)/i)?.[1]
+    || source.match(/([\d,]+)\s*(?:kes|ksh)?\s*(?:entrance\s+fee|ticket\s+price|per\s+ticket|fee|price)/i)?.[1];
+  const price = Number(priceText?.replaceAll(",", "")) || TIER_TEMPLATES[category]?.[0]?.price || 1200;
+  const hourMatch = source.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(a\.?m?\.?|p\.?m?\.?)\b/i);
+  let time = "09:00";
+  if (hourMatch) {
+    let hour = Number(hourMatch[1]) % 12;
+    if (/p/i.test(hourMatch[3])) hour += 12;
+    time = `${String(hour).padStart(2, "0")}:${hourMatch[2] || "00"}`;
+  }
+  const namedDate = source.match(/\bon\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?))?/i)
+    || source.match(/\bdate\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?))?/i);
+  let date = "";
+  if (namedDate && /\b(?:on|date|from)\b/i.test(source)) {
+    const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const month = namedDate[2] ? months.findIndex((value) => value.startsWith(namedDate[2].toLowerCase().slice(0, 3))) + 1 : 12;
+    date = `2026-${String(month).padStart(2, "0")}-${String(Number(namedDate[1])).padStart(2, "0")}`;
+  }
+  const tiers = [{ id: "regular", name: "Regular", price, capacity }];
+  const titleIdea = source.replace(/^(please\s+)?(help me\s+)?(create|draft|plan|organize|host|make)\s+(me\s+)?(an?\s+)?/i, "")
+    .split(/\s+(?:at|in|on|for|with|from|to be hosted)\b/i)[0].trim();
   return {
-    name: "KENCO SCF",
-    category: "Conference",
-    venue: "Silver Springs Hotel, Hurlingham, Nairobi",
-    date: "2026-12-23",
-    time: "09:00",
-    price: 2000,
-    capacity: 100,
-    ticketsSold: 28,
-    description: "28 tickets were sold before this event was listed.",
-    ticketTiers: [{ id: "regular", name: "Regular", price: 2000, capacity: 100 }]
+    name: named?.[1]?.trim() || (source.match(/\bkenco\s*scf\b/i) ? "KENCO SCF" : /^(?:an?\s+)?event$/i.test(titleIdea) || !titleIdea ? generateEventName("", category) : titleIdea.slice(0, 80)),
+    category,
+    venue: venueMatch?.[1]?.trim() || pickVenue(category),
+    date,
+    time,
+    price,
+    capacity,
+    ticketsSold: Math.min(sold, capacity),
+    description: sold ? `${sold} tickets were already sold before this event was listed.` : "",
+    ticketTiers: tiers,
+    theme: source
   };
+}
+
+function discoverEvents(prompt) {
+  const words = prompt.toLowerCase().split(/\W+/).filter((word) => word.length > 2 && !["find", "show", "what", "events", "near", "for", "the", "with"].includes(word));
+  const matches = getData().events.filter((event) => words.length === 0 || words.some((word) => `${event.name} ${event.venue || ""} ${event.category || ""}`.toLowerCase().includes(word)));
+  if (!matches.length) return "I don’t see a matching event in the current listings yet. Try another town or category, or tell me what you want to create.";
+  return `Here are events you can explore:\n\n${matches.slice(0, 6).map((event) => `• ${event.name} — ${event.date}, ${event.venue || "venue to be announced"} · from ${money(event.price || 0)}`).join("\n")}\n\nOpen Events and use search to view details or book.`;
 }
 
 function aiEventToText(event) {
@@ -147,6 +182,8 @@ function aiResponse(userText) {
     return SYSTEM_INTRO;
   }
 
+  if (/discover|find (?:an? )?event|what events|show me events|list events|events in\b/i.test(userText)) return discoverEvents(userText);
+
   if (/apply|use this|create event|make event|build event/i.test(t)) {
     return "I can apply a suggested event to your event creation form. Tell me what kind of event you want (e.g. 'a tech conference in Nairobi' or 'a music festival'), then I'll generate it and you can apply it.";
   }
@@ -192,6 +229,12 @@ Want help building the event itself?`;
     return `For a *${category}* event, a typical capacity range is ${tiers[0]?.capacity || 100}–${total} attendees across ticket tiers. Total potential capacity: ${total} seats.
 
 What audience size are you targeting?`;
+  }
+
+  // Event planning requests produce a complete form draft with an Apply action.
+  if (/create|draft|plan|organize|host|make an event|event called|event named/i.test(userText)) {
+    const event = draftFromPrompt(userText);
+    return `Suggested event: ${event.name}\nCategory: ${event.category}\nVenue: ${event.venue}\n${event.date ? `Date: ${event.date}\n` : "Date: choose a date in the form\n"}Time: ${event.time}\nTicket price: ${money(event.price)} · capacity ${event.capacity}${event.ticketsSold ? ` · ${event.ticketsSold} already sold` : ""}\n\nApply this draft to the event form and adjust any details before saving.`;
   }
 
   // Default: generate an event concept
@@ -346,11 +389,12 @@ export function openAiDialog() {
       scrollBottom();
 
       try {
-        const preparedDraft = draftFromPrompt(value);
+        const eventIntent = /create|draft|plan|organize|host|make an event|event called|event named/i.test(value);
+        const preparedDraft = eventIntent ? draftFromPrompt(value) : null;
         const response = preparedDraft
-          ? `Suggested event: ${preparedDraft.name}\n${preparedDraft.category} at ${preparedDraft.venue}\n23 December 2026 at 9:00 AM\nKES 2,000 · capacity 100 · 28 already sold\n\nApply this event draft to the creation form?`
+          ? `Suggested event: ${preparedDraft.name}\n${preparedDraft.category} at ${preparedDraft.venue}\n${preparedDraft.date ? `Date: ${preparedDraft.date}` : "Date: choose a date"} · ${preparedDraft.time}\n${money(preparedDraft.price)} · capacity ${preparedDraft.capacity}${preparedDraft.ticketsSold ? ` · ${preparedDraft.ticketsSold} already sold` : ""}\n\nApply this draft to the creation form?`
           : aiResponse(value);
-        const isEvent = /Suggested event:/.test(response);
+        const isEvent = eventIntent && /Suggested event:/.test(response);
         let aiEvent = null;
         if (isEvent) {
           const category = extractCategory(value) || "Other";
