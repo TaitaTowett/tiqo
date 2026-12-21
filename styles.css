@@ -326,6 +326,7 @@ th:last-child, td:last-child { padding-right: 0; }
 /* ── AI Chat ─────────────────────────────────────────────────────────── */
 .ai-bubble-bot { border: 1px solid var(--line); }
 .ai-message { animation: ai-fade-in 0.2s var(--ease); }
+#ai-chat-holder{max-height:min(62vh,560px);overflow:auto;padding:4px 2px 10px;text-align:left;overscroll-behavior:contain}#ai-chat-holder .ai-chat-actions{position:sticky;top:0;z-index:1;padding:8px 0;background:linear-gradient(var(--surface-strong),transparent)}#ai-chat-holder input{color:var(--text);text-align:left}
 @keyframes ai-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .profile-form { display: grid; gap: 10px; }
 .accent-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

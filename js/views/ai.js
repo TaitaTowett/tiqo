@@ -344,8 +344,6 @@ export function openAiDialog() {
       saveAiHistory(messages);
     }
 
-    replaceChildren(holder, ...messages.map((m) => messageBubble(m.role, m.content, m.isAiEvent, m.aiEvent)));
-
     const input = h("input", {
       class: "input",
       type: "text",
@@ -406,9 +404,13 @@ export function openAiDialog() {
         saveAiHistory(messages);
         thinking.remove();
         holder.appendChild(messageBubble("bot", response, !!aiEvent, aiEvent));
-      } catch {
+      } catch (error) {
+        console.error("Xperienze AI could not prepare a reply", error);
         thinking.remove();
-        holder.appendChild(messageBubble("bot", "Something went wrong. Try again."));
+        const errorReply = { role: "bot", content: "I hit a problem preparing that reply. Please try again or ask me to draft an event." };
+        messages.push(errorReply);
+        saveAiHistory(messages);
+        holder.appendChild(messageBubble("bot", errorReply.content));
       } finally {
         typing = false;
       }
@@ -421,10 +423,24 @@ export function openAiDialog() {
       if (event.key === "Enter") sendMessage();
     });
 
-    replaceChildren(holder,
+    const promptActions = h("div", {
+      class: "ai-chat-actions",
+      style: "display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:14px 0 8px;"
+    });
+    for (const prompt of ["Help me plan an event", "Find events", "Suggest ticket prices"]) {
+      const promptButton = h("button", { type: "button", class: "ghost", style: "min-height:36px;padding:0 12px;font-size:12px;" }, prompt);
+      promptButton.addEventListener("click", () => {
+        input.value = prompt;
+        void sendMessage();
+      });
+      promptActions.appendChild(promptButton);
+    }
+
+    replaceChildren(holder, [
       ...messages.map((m) => messageBubble(m.role, m.content, m.isAiEvent, m.aiEvent)),
+      promptActions,
       h("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:16px;" }, input, send)
-    );
+    ]);
 
     input.focus();
     scrollBottom();

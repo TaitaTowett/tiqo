@@ -314,7 +314,10 @@ export function editEventFromId(eventId) {
     const item = getEvent(eventId);
     const organizer = getVerifiedOrganizer();
     if (!item) { toast("This event could not be found. Refresh the Events list and try again."); return; }
-    if (item.organizerId !== organizer?.uid) { toast("Only the event’s organizer can edit its details."); return; }
+    if (item.organizerId !== organizer?.uid) {
+      toast(`This event belongs to another Google account. Sign in with the account that created it${organizer?.email ? ` (currently ${organizer.email})` : ""}.`);
+      return;
+    }
     editingEventId = item.id;
     const form = document.getElementById("event-form");
     form.reset();

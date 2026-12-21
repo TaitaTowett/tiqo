@@ -14,6 +14,9 @@ let onCloudEvents = () => {};
 let onCloudProfiles = () => {};
 let firebaseReady = null;
 let firebaseReadyResolve = () => {};
+let authStateReady = null;
+let authStateReadyResolve = () => {};
+let authStateSettled = false;
 
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
@@ -42,7 +45,8 @@ function updateOrganizerButton(user) {
   const button = document.getElementById("organizer-auth-button");
   if (!button) return;
   button.textContent = user ? "Sign out" : "Organizer sign in";
-  button.setAttribute("aria-label", user ? `Sign out ${user.displayName || user.phoneNumber || "organizer"}` : "Organizer sign in");
+  button.title = user?.email ? `Signed in as ${user.email}` : "";
+  button.setAttribute("aria-label", user ? `Sign out ${user.email || user.displayName || user.phoneNumber || "organizer"}` : "Organizer sign in");
 }
 
 function openOrganizerDialog(message) {
@@ -60,12 +64,8 @@ function closeOrganizerDialog() {
 }
 
 export function requireOrganizer(action) {
-  if (verifiedOrganizer) {
-    action();
-    return;
-  }
-  if (!firebaseReady) firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
-  firebaseReady.then(() => {
+  if (!authStateReady) authStateReady = new Promise((resolve) => { authStateReadyResolve = resolve; });
+  authStateReady.then(() => {
     if (verifiedOrganizer) {
       action();
       return;
@@ -233,6 +233,8 @@ async function startFirebase() {
   if (!ready) {
     setAuthStatus("Google sign-in is not configured for this site.");
     firebaseReadyResolve();
+    authStateSettled = true;
+    authStateReadyResolve();
     return;
   }
   try {
@@ -247,16 +249,39 @@ async function startFirebase() {
     firebaseAuth = authLibrary.getAuth(app);
     firestore = dbLibrary.getFirestore(app, firestoreDatabaseId);
 
+    try {
+      await authLibrary.setPersistence(firebaseAuth, authLibrary.browserLocalPersistence);
+    } catch (error) {
+      console.warn("Could not enable persistent organizer sign-in", error);
+    }
+
     authLibrary.onAuthStateChanged(firebaseAuth, async (user) => {
       verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
       updateOrganizerButton(verifiedOrganizer);
       if (user && !verifiedOrganizer) {
         setAuthStatus("Use the Google button to sign in with a Google account.");
+        if (!authStateSettled) {
+          authStateSettled = true;
+          authStateReadyResolve();
+        }
         return;
       }
       if (verifiedOrganizer) {
         closeOrganizerDialog();
-        setAuthStatus("Signed in with Google.");
+        setAuthStatus(`Signed in with Google${verifiedOrganizer.email ? ` as ${verifiedOrganizer.email}` : ""}.`);
+        // Re-read the canonical Firestore records before running an edit action.
+        // The local event list may have been loaded before this session returned.
+        await loadCloudEvents();
+        await loadCloudProfiles();
+        if (verifiedOrganizer?.uid !== user.uid) return;
+      } else {
+        pendingAction = null;
+      }
+      if (!authStateSettled) {
+        authStateSettled = true;
+        authStateReadyResolve();
+      }
+      if (verifiedOrganizer) {
         const action = pendingAction;
         pendingAction = null;
         if (action) action();
@@ -271,6 +296,8 @@ async function startFirebase() {
     console.error("Firebase setup failed", error);
     setAuthStatus("Sign-in could not start. Check the web config and authorized domains.");
     firebaseReadyResolve();
+    authStateSettled = true;
+    authStateReadyResolve();
   }
 }
 
@@ -280,6 +307,7 @@ export async function initAuth(options = {}) {
   updateOrganizerButton(null);
   wireAuthDialog();
   if (!firebaseReady) firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
+  if (!authStateReady) authStateReady = new Promise((resolve) => { authStateReadyResolve = resolve; });
   // Firebase loads in the background; it does not block initial page render.
   void startFirebase();
 }
