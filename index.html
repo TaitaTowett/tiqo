@@ -97,12 +97,14 @@
           <section class="block">
             <h2 class="block-title">Directions</h2>
             <p class="venue" id="shared-event-venue"></p>
+            <iframe id="shared-event-map" class="venue-map" title="Event venue map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
             <label class="field" for="route-origin">Starting point</label>
             <input id="route-origin" class="input" type="text" maxlength="160" autocomplete="street-address" placeholder="Address, area or landmark">
             <a id="route-directions" class="primary wide" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
           </section>
           <section class="block">
             <h2 class="block-title">Tickets</h2>
+            <ol class="checkout-steps"><li class="current"><b>1</b><span>Choose ticket</span></li><li><b>2</b><span>Payment</span></li><li><b>3</b><span>Confirm</span></li></ol>
             <label class="field" for="ticket-tier">Ticket type</label>
             <select id="ticket-tier" class="input"></select>
             <label class="field" for="ticket-quantity">Quantity</label>
@@ -111,7 +113,8 @@
             <input id="payment-phone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0712 345 678" required>
             <div class="line"><span>Price per ticket</span><strong id="shared-event-price"></strong></div>
             <div class="line line-total"><span>Total</span><strong id="ticket-total"></strong></div>
-            <button id="continue-ticket-checkout" class="primary wide" type="button">Pay with PayHero</button>
+            <div class="payment-methods"><span>Secure checkout</span><span>M-Pesa</span><span>Card</span></div>
+            <button id="continue-ticket-checkout" class="primary wide" type="button">Continue to payment</button>
             <p class="note" id="ticket-note" role="status" aria-live="polite"></p>
           </section>
         </div>
@@ -130,6 +133,9 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg>
             <input id="event-filter" type="search" placeholder="Search events" aria-label="Search events">
           </label>
+          <input id="event-location-filter" class="input compact-filter" type="search" placeholder="Location" aria-label="Filter by location">
+          <input id="event-date-filter" class="input compact-filter" type="date" aria-label="Filter by date">
+          <select id="event-category-filter" class="input compact-filter" aria-label="Filter by category"><option value="">All categories</option><option>Conference</option><option>Concert</option><option>Festival</option><option>Sports</option><option>Class</option><option>Community</option><option>Food &amp; drink</option><option>Other</option></select>
           <span class="count"><span id="event-total">0</span> events</span>
         </div>
         <div class="table-wrap">

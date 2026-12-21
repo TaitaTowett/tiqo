@@ -52,6 +52,10 @@ function wireFilters() {
   const renderProfilesDebounced = debounce(renderProfiles, 150);
 
   document.getElementById("event-filter").addEventListener("input", renderEventsDebounced);
+  for (const id of ["event-location-filter", "event-date-filter", "event-category-filter"]) {
+    document.getElementById(id)?.addEventListener("input", renderEventsDebounced);
+    document.getElementById(id)?.addEventListener("change", renderEventsDebounced);
+  }
   document.getElementById("transaction-search").addEventListener("input", renderSalesDebounced);
   document.getElementById("client-search").addEventListener("input", renderPeopleDebounced);
   document.getElementById("profile-filter").addEventListener("input", renderProfilesDebounced);

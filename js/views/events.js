@@ -8,8 +8,14 @@ const COLUMN_COUNT = 5;
 export function renderEvents() {
   const data = getData();
   const query = document.getElementById("event-filter").value.trim().toLowerCase();
+  const location = document.getElementById("event-location-filter")?.value.trim().toLowerCase() || "";
+  const date = document.getElementById("event-date-filter")?.value || "";
+  const category = document.getElementById("event-category-filter")?.value || "";
   const events = [...data.events]
     .filter((event) => `${event.name} ${event.venue || ""} ${event.category || ""}`.toLowerCase().includes(query))
+    .filter((event) => !location || (event.venue || "").toLowerCase().includes(location))
+    .filter((event) => !date || event.date === date)
+    .filter((event) => !category || event.category === category)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   text("event-total", number(data.events.length));

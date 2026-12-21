@@ -91,6 +91,13 @@ export function updateRouteLink() {
   if (origin) route.searchParams.set("origin", origin);
   route.searchParams.set("travelmode", "driving");
   link.href = route.toString();
+  const map = document.getElementById("shared-event-map");
+  if (map) {
+    const embed = new URL("https://www.google.com/maps");
+    embed.searchParams.set("q", event?.venue || "Nairobi, Kenya");
+    embed.searchParams.set("output", "embed");
+    map.src = embed.toString();
+  }
 }
 
 export function startTicketCheckout() {
