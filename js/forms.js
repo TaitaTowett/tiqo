@@ -36,15 +36,28 @@ function closeDialog(id) {
   if (node?.open) node.close();
 }
 
-function readEventForm(form) {
+function readLogoFile(file) {
+  if (!file) return Promise.resolve("");
+  if (!new Set(["image/jpeg", "image/png"]).has(file.type)) return Promise.reject(new Error("Choose a JPEG or PNG event logo."));
+  if (file.size > 250 * 1024) return Promise.reject(new Error("Event logo must be 250 KB or smaller."));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read that logo image."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function readEventForm(form) {
   const values = new FormData(form);
+  const logoFile = values.get("logoFile");
   const entry = {
     name: String(values.get("name") || "").trim(),
     category: String(values.get("category") || "Other"),
     venue: String(values.get("venue") || "").trim(),
     date: String(values.get("date") || ""),
     time: String(values.get("time") || ""),
-    logoUrl: String(values.get("logoUrl") || "").trim(),
+    logoUrl: await readLogoFile(logoFile instanceof File && logoFile.size ? logoFile : null),
     description: String(values.get("description") || "").trim(),
     ticketsSold: Number(values.get("ticketsSold") || 0),
     price: Number(values.get("regularPrice")),
@@ -75,7 +88,7 @@ function readEventForm(form) {
   entry.capacity = ticketTiers.reduce((total, tier) => total + tier.capacity, 0);
   const valid = entry.name.length > 0 && entry.name.length <= 80
     && entry.venue.length > 0 && entry.venue.length <= 160
-    && (!entry.logoUrl || (entry.logoUrl.length <= 1000 && /^https:\/\//i.test(entry.logoUrl)))
+    && (!entry.logoUrl || (entry.logoUrl.length <= 350000 && /^data:image\/(png|jpeg);base64,/i.test(entry.logoUrl)))
     && entry.description.length <= 500
     && EVENT_CATEGORIES.has(entry.category)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
@@ -88,6 +101,10 @@ function readEventForm(form) {
 }
 
 async function saveEvent(entry) {
+  const submit = document.querySelector("#event-form button[type='submit']");
+  const status = document.getElementById("event-form-status");
+  if (submit) { submit.disabled = true; submit.textContent = "Saving event…"; }
+  if (status) status.textContent = "Saving your event to the database…";
   try {
     const organizer = getVerifiedOrganizer();
     if (!organizer) throw new Error("Sign in with Google as an organizer to create events.");
@@ -110,18 +127,31 @@ async function saveEvent(entry) {
         ? "Firestore is temporarily unavailable. Your event was not saved; please retry."
         : error?.message || "Could not save the event. Check your sign-in and try again.";
     toast(message);
+    if (status) status.textContent = message;
+  } finally {
+    if (submit) { submit.disabled = false; submit.textContent = "Create event"; }
   }
 }
 
-function handleEventSubmit(event) {
+async function handleEventSubmit(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  const entry = readEventForm(form);
-  if (!entry) {
-    toast("Check the event details.");
-    return;
+  const status = document.getElementById("event-form-status");
+  try {
+    const entry = await readEventForm(form);
+    if (!entry) {
+      const message = "Check the event details: each price must be a multiple of KES 100, and sold tickets cannot exceed capacity.";
+      if (status) status.textContent = message;
+      toast(message);
+      return;
+    }
+    if (status) status.textContent = "";
+    requireOrganizer(() => saveEvent(entry));
+  } catch (error) {
+    const message = error?.message || "Could not prepare your event. Check the form and try again.";
+    if (status) status.textContent = message;
+    toast(message);
   }
-  requireOrganizer(() => saveEvent(entry));
 }
 
 function fillSaleEvents() {

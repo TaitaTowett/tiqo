@@ -51,7 +51,7 @@ service cloud.firestore {
         data.capacity is int && data.capacity >= 1 && data.capacity <= 20000 &&
         validTicketTiers(data) &&
         data.icon is string && data.icon.size() <= 8 &&
-        (!data.keys().hasAny(['logoUrl']) || (data.logoUrl is string && data.logoUrl.size() <= 1000 && data.logoUrl.matches('^https://.*$'))) &&
+        (!data.keys().hasAny(['logoUrl']) || (data.logoUrl is string && data.logoUrl.size() <= 350000 && (data.logoUrl.matches('^https://.*$') || data.logoUrl.matches('^data:image/(png|jpeg);base64,.*$')))) &&
         (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 500)) &&
         (!data.keys().hasAny(['ticketsSold']) || (data.ticketsSold is int && data.ticketsSold >= 0 && data.ticketsSold <= data.capacity)) &&
         data.organizerId is string &&

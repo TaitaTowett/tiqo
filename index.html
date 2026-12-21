@@ -265,7 +265,8 @@
         </header>
         <label class="field">Name<input class="input" name="name" required maxlength="80" placeholder="Nairobi Design Week"></label>
         <label class="field">Description<input class="input" name="description" maxlength="500" placeholder="What should guests know?"></label>
-        <label class="field">Event logo URL (optional)<input class="input" name="logoUrl" type="url" maxlength="1000" placeholder="https://example.com/event-logo.png"></label>
+        <label class="field">Event logo image (JPEG or PNG, optional)<input class="input" name="logoFile" type="file" accept="image/jpeg,image/png" aria-describedby="event-logo-hint"></label>
+        <p class="note" id="event-logo-hint">Choose a JPEG or PNG image up to 250 KB.</p>
         <div class="form-pair">
           <label class="field">Type
             <select class="input" name="category">
@@ -299,6 +300,7 @@
           </div>
         </div>
         <p class="note">Set both the price and capacity for each ticket type you offer.</p>
+        <p id="event-form-status" class="status" role="status" aria-live="polite"></p>
         <div class="modal-actions">
           <button class="ghost" type="button" data-close-dialog>Cancel</button>
           <button class="primary" type="submit">Create event</button>
