@@ -43,16 +43,16 @@ export function startAmbientEventGraphics() {
   function drawSpectrum(t) {
     const count = Math.min(72, Math.max(36, Math.floor(width / 18)));
     const centerX = width * 0.5;
-    const baseline = height * 0.86;
-    const spacing = Math.min(11, width * 0.72 / count);
+    const baseline = height * 0.72;
+    const spacing = Math.min(16, width * 0.78 / count);
     const startX = centerX - spacing * count / 2;
     for (let i = 0; i < count; i += 1) {
       const wave = Math.abs(Math.sin(i * 0.27 + t * 1.2) * Math.cos(i * 0.11 - t * 0.7));
-      const heightPx = 12 + wave * (height < 650 ? 96 : 148);
+      const heightPx = 16 + wave * (height < 650 ? 132 : 210);
       const fade = 0.32 + 0.48 * Math.sin((i / count) * Math.PI);
       ctx.fillStyle = `rgba(255, 90, 31, ${fade})`;
       ctx.beginPath();
-      ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(3, spacing * 0.56), heightPx, 4);
+      ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(4, spacing * 0.62), heightPx, 5);
       ctx.fill();
     }
     ctx.strokeStyle = "rgba(255,90,31,.34)";
