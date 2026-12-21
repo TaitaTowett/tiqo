@@ -62,6 +62,7 @@ async function readEventForm(form) {
     logoUrl: await readLogoFile(logoFile instanceof File && logoFile.size ? logoFile : null),
     description: String(values.get("description") || "").trim(),
     ticketsSold: Number(values.get("ticketsSold") || 0),
+    initialSales: Number(values.get("initialSales") || 0),
     price: Number(values.get("regularPrice")),
     capacity: 0,
     icon: "✦"
@@ -99,7 +100,8 @@ async function readEventForm(form) {
     && !invalidTier && ticketTiers.length >= 1 && ticketTiers.length <= 3
     && Number.isSafeInteger(entry.capacity) && entry.capacity >= 1 && entry.capacity <= MAX_CAPACITY;
   const soldIsValid = Number.isSafeInteger(entry.ticketsSold) && entry.ticketsSold >= 0 && entry.ticketsSold <= entry.capacity;
-  return valid && soldIsValid ? entry : null;
+  const salesIsValid = Number.isSafeInteger(entry.initialSales) && entry.initialSales >= 0 && entry.initialSales % 100 === 0 && entry.initialSales <= 1000000000;
+  return valid && soldIsValid && salesIsValid ? entry : null;
 }
 
 async function saveEvent(entry) {
@@ -324,6 +326,7 @@ export function editEventFromId(eventId) {
     form.elements.namedItem("venue").value = item.venue || "";
     form.elements.namedItem("regularPrice").value = item.price || "";
     form.elements.namedItem("ticketsSold").value = item.ticketsSold || 0;
+    form.elements.namedItem("initialSales").value = item.initialSales || 0;
     const tiers = item.ticketTiers || [{ id: "regular", price: item.price, capacity: item.capacity }];
     for (const tier of ["regular", "vip", "vvip"]) {
       const configured = tiers.find((value) => value.id === tier);

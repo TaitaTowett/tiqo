@@ -39,7 +39,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'category', 'venue', 'date', 'time', 'price',
-          'capacity', 'icon', 'organizerId', 'createdAt', 'ticketTiers', 'logoUrl', 'description', 'ticketsSold'
+          'capacity', 'icon', 'organizerId', 'createdAt', 'ticketTiers', 'logoUrl', 'description', 'ticketsSold', 'initialSales'
         ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
         data.category in ['Conference', 'Concert', 'Festival', 'Sports', 'Class', 'Community', 'Food & drink', 'Other'] &&
@@ -54,6 +54,7 @@ service cloud.firestore {
         (!data.keys().hasAny(['logoUrl']) || (data.logoUrl is string && data.logoUrl.size() <= 350000 && (data.logoUrl.matches('^https://.*$') || data.logoUrl.matches('^data:image/(png|jpeg);base64,.*$')))) &&
         (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 500)) &&
         (!data.keys().hasAny(['ticketsSold']) || (data.ticketsSold is int && data.ticketsSold >= 0 && data.ticketsSold <= data.capacity)) &&
+        (!data.keys().hasAny(['initialSales']) || (data.initialSales is int && data.initialSales >= 0 && data.initialSales <= 1000000000 && data.initialSales % 100 == 0)) &&
         data.organizerId is string &&
         data.createdAt is timestamp;
     }

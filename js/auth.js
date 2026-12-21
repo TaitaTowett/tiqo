@@ -114,6 +114,7 @@ export async function createCloudEvent(entry) {
     price: entry.price,
     capacity: entry.capacity,
     ...(entry.ticketsSold ? { ticketsSold: entry.ticketsSold } : {}),
+    ...(entry.initialSales ? { initialSales: entry.initialSales } : {}),
     ...(entry.description ? { description: entry.description } : {}),
     ticketTiers: entry.ticketTiers,
     icon: entry.icon,
@@ -139,6 +140,7 @@ export async function updateCloudEvent(eventId, entry) {
     price: entry.price,
     capacity: entry.capacity,
     ticketsSold: entry.ticketsSold,
+    initialSales: entry.initialSales,
     description: entry.description,
     ticketTiers: entry.ticketTiers,
     ...(entry.logoUrl ? { logoUrl: entry.logoUrl } : { logoUrl: dbApi.deleteField() })

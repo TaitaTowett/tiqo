@@ -63,21 +63,21 @@ export function startAmbientEventGraphics() {
   }
 
   function drawGlobe(t) {
-    const radius = Math.min(124, Math.max(78, width * 0.105));
-    const cx = width * 0.84;
-    const cy = height * 0.68;
+    const radius = Math.min(372, Math.max(234, width * 0.273));
+    const cx = width * 0.79;
+    const cy = height * 0.62;
     const spin = t * 0.24;
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     const glow = ctx.createRadialGradient(cx - radius * 0.4, cy - radius * 0.48, 3, cx, cy, radius);
-    glow.addColorStop(0, "rgba(255,255,255,.55)");
-    glow.addColorStop(1, "rgba(255,90,31,.035)");
+    glow.addColorStop(0, "rgba(255,255,255,.62)");
+    glow.addColorStop(1, "rgba(255,90,31,.075)");
     ctx.fillStyle = glow;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,90,31,.22)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(255,90,31,.32)";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.clip();
 
@@ -100,15 +100,15 @@ export function startAmbientEventGraphics() {
     }).filter((point) => point.z > -0.18).sort((a, b) => a.z - b.z);
 
     for (const point of projected) {
-      const alpha = 0.38 + (point.z + 0.18) * 0.47;
+      const alpha = 0.5 + (point.z + 0.18) * 0.45;
       ctx.fillStyle = `rgba(71,85,105,${alpha})`;
-      ctx.font = `${point.z > 0.55 ? 8 : 7}px system-ui, sans-serif`;
+      ctx.font = `${point.z > 0.55 ? 11 : 9}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.fillText(point.name, point.x, point.y, radius * 0.72);
     }
     ctx.restore();
     ctx.fillStyle = "rgba(71,85,105,.52)";
-    ctx.font = "700 9px system-ui, sans-serif";
+    ctx.font = "700 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("KENYA · 47 COUNTIES", cx, cy + radius + 18);
   }

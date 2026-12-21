@@ -192,7 +192,7 @@ export function completedTransactions() {
 }
 
 export function eventSales(eventId) {
-  return completedTransactions()
+  return Number(getEvent(eventId)?.initialSales || 0) + completedTransactions()
     .filter((transaction) => transaction.eventId === eventId)
     .reduce((total, transaction) => total + Number(transaction.amount), 0);
 }
