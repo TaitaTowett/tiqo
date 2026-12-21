@@ -104,7 +104,12 @@ async function saveEvent(entry) {
     setView("events");
   } catch (error) {
     console.warn("Event creation failed", error);
-    toast(error?.message || "Could not save the event. Check your sign-in and Firestore rules.");
+    const message = error?.code === "permission-denied"
+      ? "Firestore rejected this event. Deploy the latest firestore.rules and sign in with Google again."
+      : error?.code === "unavailable"
+        ? "Firestore is temporarily unavailable. Your event was not saved; please retry."
+        : error?.message || "Could not save the event. Check your sign-in and try again.";
+    toast(message);
   }
 }
 
