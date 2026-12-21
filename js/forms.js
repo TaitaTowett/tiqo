@@ -88,11 +88,13 @@ async function saveEvent(entry) {
     if (organizer && isCloudReady()) {
       const id = await createCloudEvent(entry);
       addEvent({ ...entry, id, organizerId });
+      // Firestore remains the source of truth; publish the committed document immediately.
     } else {
       addEvent({ ...entry, organizerId });
       persist();
     }
     renderAll();
+    document.dispatchEvent(new CustomEvent("xperienze:events-updated"));
     const form = document.getElementById("event-form");
     form.reset();
     closeDialog("event-dialog");
@@ -203,6 +205,7 @@ function handleConnectionSubmit(event) {
 }
 
 export function initForms() {
+  document.getElementById("eco-create")?.addEventListener("click", () => document.getElementById("ai-button")?.click());
   document.getElementById("create-event-button").addEventListener("click", () => {
     requireOrganizer(() => {
       openDialog("event-dialog");

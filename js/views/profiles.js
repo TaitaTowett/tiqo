@@ -143,13 +143,21 @@ export function openProfileView(slug) {
   }
   const eventsList = document.getElementById("profile-events-list");
   if (eventsList) {
-    const events = getEventsByOrganizer(profile.ownerId || profile.uid);
+    const events = getEventsByOrganizer(profile.ownerId || profile.uid).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = events.filter((event) => event.date >= today);
+    const previous = events.filter((event) => event.date < today).reverse();
+    const card = (event) => h("article", { class: "organizer-event-card" },
+      h("div", { class: "organizer-event-art", text: event.icon || "✦" }), h("h4", { text: event.name }),
+      h("p", { text: event.venue || "Venue to be announced" }), h("strong", { text: `From ${money(event.price || 0)}` }),
+      h("a", { class: "primary", href: `?event=${encodeURIComponent(event.id || event.name)}`, text: "Book Now" }));
     replaceChildren(eventsList,
       events.length
-        ? events.map((event) => h("div", { class: "profile-event-item", style: "padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;" },
-            h("a", { class: "event-link", href: `?event=${encodeURIComponent(event.id || event.name)}`, text: event.name }),
-            h("span", { class: "cell-meta", style: "display:block;margin-top:2px;font-size:12px;color:var(--muted);", text: `${event.date} · ${event.venue || ""}` })
-          ))
+        ? h("div", { class: "organizer-page" },
+          h("header", { class: "organizer-banner" }, h("div", { class: "organizer-banner-avatar", text: profile.name.slice(0, 2).toUpperCase() }), h("div", {}, h("p", { class: "kicker", text: profile.location || "XPERIENZE ORGANIZER" }), h("h2", { text: profile.name }), h("p", { text: profile.bio || "Experiences worth sharing." }), (profile.tags || []).map((tag) => h("span", { class: "profile-tag", text: tag })))),
+          h("div", { class: "organizer-feature-grid" }, h("article", { class: "organizer-feature open-events" }, h("span", { class: "kicker", text: "FEATURED" }), h("h3", { text: "Open Events" }), h("p", { text: upcoming[0]?.name || "New experiences coming soon" }), upcoming[0] ? h("a", { class: "primary", href: `?event=${encodeURIComponent(upcoming[0].id || upcoming[0].name)}`, text: "Book Now" }) : ""), h("article", { class: "organizer-feature" }, h("span", { class: "kicker", text: "GET IN TOUCH" }), h("h3", { text: "Contact" }), h("p", { text: profile.location || "Nairobi, Kenya" }))),
+          h("div", { class: "organizer-columns" }, h("section", {}, h("h3", { text: "Previous Events" }), previous.length ? previous.map((event) => h("div", { class: "previous-event" }, h("b", { text: event.date }), h("span", { text: event.name }))) : h("p", { class: "empty", text: "No previous events." })), h("section", {}, h("h3", { text: "Upcoming Events" }), upcoming.length ? h("div", { class: "upcoming-grid" }, upcoming.map(card)) : h("p", { class: "empty", text: "No upcoming events yet." }))),
+          h("footer", { class: "organizer-footer" }, ["Discover", "Events", "Contact", "XPERIENZE"].map((label) => h("span", { text: label }))))
         : h("p", { class: "empty", style: "font-size:13px;color:var(--faint);" }, "No events yet. Create your first event.")
     );
   }

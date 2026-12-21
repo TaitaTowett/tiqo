@@ -45,6 +45,16 @@
 
     <main class="stage">
       <section class="page active" id="view-overview">
+        <section class="ecosystem-hero">
+          <div class="eco-top"><a class="eco-brand" href="./">XPERIENZE</a><span class="ai-powered">● AI powered</span></div>
+          <h1>Experiences, without limits.</h1><p>Discover. Create. Experience.</p>
+          <div class="eco-grid">
+            <button type="button" class="eco-tile" data-open-view="events"><b>Discover</b><span>Find your next experience ↗</span></button>
+            <button type="button" class="eco-tile" id="eco-create"><b>Create</b><span>Build events using AI ↗</span></button>
+            <button type="button" class="eco-tile" data-open-view="events"><b>Ticket</b><span>Browse events and book ↗</span></button>
+            <button type="button" class="eco-tile" data-open-view="profiles"><b>Manage</b><span>Your events, all in one place ↗</span></button>
+          </div><div class="eco-banner">Your next experience starts here.</div>
+        </section>
         <p class="kicker" id="workspace-date"></p>
         <h1 class="display">Life is short.<br>Xperienze it.</h1>
 
@@ -287,18 +297,12 @@
         <button class="close" id="close-auth-dialog" type="button" aria-label="Close">×</button>
       </header>
       <button id="google-sign-in" type="button" class="ghost wide">Continue with Google</button>
-      <p class="divider">or verify your phone</p>
-      <label class="field" for="organizer-phone">Phone number</label>
-      <div class="inline-field">
-        <input class="input" id="organizer-phone" type="tel" autocomplete="tel" placeholder="+254 7xx xxx xxx">
-        <button id="send-phone-code" class="primary" type="button">Send code</button>
-      </div>
-      <div id="phone-recaptcha"></div>
-      <div id="phone-code-field" hidden>
-        <label class="field" for="organizer-code">Verification code</label>
+      <p class="divider">Email verification</p>
+      <div id="email-code-field" hidden>
+        <label class="field" for="organizer-code">6-digit code</label>
         <div class="inline-field">
-          <input class="input" id="organizer-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit code">
-          <button id="confirm-phone-code" class="primary" type="button">Verify</button>
+          <input class="input" id="organizer-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+          <button id="confirm-email-code" class="primary" type="button">Verify</button>
         </div>
       </div>
       <p id="auth-status" class="status" role="status" aria-live="polite">Sign in to create events.</p>

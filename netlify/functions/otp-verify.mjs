@@ -3,9 +3,9 @@ import {
   getOtpRecord,
   matchesOtp,
   otpLimits,
-  otpPhoneKey,
+  otpEmailKey,
   otpResponse,
-  readOtpPhone,
+  normalizeEmail,
   setOtpRecord
 } from "../lib/otp.mjs";
 import { checkRateLimit } from "../lib/rate-limit.mjs";
@@ -45,10 +45,10 @@ export default async function handler(request) {
     return otpResponse({ error: "Request body must be a JSON object." }, 400);
   }
 
-  const phone = readOtpPhone(input.phone);
+  const email = normalizeEmail(input.email);
   const code = typeof input.code === "string" ? input.code.trim() : "";
-  if (!phone || !/^\d{6}$/.test(code)) {
-    return otpResponse({ error: "Enter a valid Kenyan mobile number and 6-digit code." }, 400);
+  if (!email || !/^\d{6}$/.test(code)) {
+    return otpResponse({ error: "Enter a valid email address and 6-digit code." }, 400);
   }
 
   let config;
@@ -58,10 +58,10 @@ export default async function handler(request) {
     return otpResponse({ error: error.message }, 503);
   }
 
-  const phoneKey = otpPhoneKey(phone, config.hashSecret);
+  const emailKey = otpEmailKey(email, config.hashSecret);
   let record;
   try {
-    record = await getOtpRecord(phoneKey);
+    record = await getOtpRecord(emailKey);
   } catch (error) {
     return otpResponse({ error: "Could not safely read the verification request." }, 503);
   }
@@ -74,7 +74,7 @@ export default async function handler(request) {
     record.status = "expired";
     record.codeHash = "";
     try {
-      await setOtpRecord(phoneKey, record);
+      await setOtpRecord(emailKey, record);
     } catch (error) {
       return otpResponse({ error: "The expired verification code could not be cleared. Request another code shortly." }, 503);
     }
@@ -86,14 +86,14 @@ export default async function handler(request) {
     return otpResponse({ error: "Too many incorrect attempts. Request a new verification code." }, 429);
   }
 
-  if (!matchesOtp(phone, code, record.codeHash, config.hashSecret)) {
+  if (!matchesOtp(email, code, record.codeHash, config.hashSecret)) {
     record.attempts += 1;
     if (record.attempts >= MAX_VERIFY_ATTEMPTS) {
       record.status = "locked";
       record.codeHash = "";
     }
     try {
-      await setOtpRecord(phoneKey, record);
+      await setOtpRecord(emailKey, record);
     } catch (error) {
       return otpResponse({ error: "The verification attempt could not be safely recorded. Try again shortly." }, 503);
     }
@@ -109,10 +109,11 @@ export default async function handler(request) {
   record.verifiedAt = new Date(now).toISOString();
   record.expiresAt = now + 15 * 60 * 1000;
   try {
-    await setOtpRecord(phoneKey, record);
+    await setOtpRecord(emailKey, record);
   } catch (error) {
     return otpResponse({ error: "The code matched, but verification could not be saved. Try again shortly." }, 503);
   }
 
   return otpResponse({ verified: true });
 }
+

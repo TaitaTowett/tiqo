@@ -1,5 +1,4 @@
 import { firebaseConfig, firestoreDatabaseId } from "../firebase-config.js";
-import { normalizeE164Phone } from "./format.js";
 import { toast } from "./ui.js";
 
 const FIREBASE_VERSION = "13.5.1";
@@ -10,8 +9,7 @@ let firestore = null;
 let authApi = null;
 let dbApi = null;
 let verifiedOrganizer = null;
-let phoneConfirmation = null;
-let recaptchaVerifier = null;
+let emailVerifiedUid = null;
 let pendingAction = null;
 let onCloudEvents = () => {};
 let onCloudProfiles = () => {};
@@ -21,7 +19,7 @@ let firebaseReadyResolve = () => {};
 export function isVerifiedOrganizer(user) {
   if (!user) return false;
   const providers = new Set((user.providerData || []).map(({ providerId }) => providerId));
-  return providers.has("phone") || (providers.has("google.com") && user.emailVerified === true);
+  return providers.has("google.com") && user.emailVerified === true && emailVerifiedUid === user.uid;
 }
 
 export function getVerifiedOrganizer() {
@@ -170,15 +168,6 @@ export async function saveCloudOrganizerProfile(profile) {
   return { uid: verifiedOrganizer.uid, ...profile, ownerId: verifiedOrganizer.uid };
 }
 
-function resetRecaptcha() {
-  if (recaptchaVerifier) {
-    recaptchaVerifier.clear();
-    recaptchaVerifier = null;
-  }
-  const holder = document.getElementById("phone-recaptcha");
-  if (holder) holder.replaceChildren();
-}
-
 async function signInWithGoogle() {
   if (!firebaseAuth || !authApi) {
     setAuthStatus(signInFailureMessage());
@@ -194,45 +183,18 @@ async function signInWithGoogle() {
   }
 }
 
-async function requestPhoneCode() {
-  if (!firebaseAuth || !authApi) {
-    setAuthStatus(signInFailureMessage());
-    return;
-  }
-  const phone = normalizeE164Phone(document.getElementById("organizer-phone").value);
-  if (!phone) {
-    setAuthStatus("Enter a valid number with country code, such as +254 712 345 678.");
-    return;
-  }
-  try {
-    resetRecaptcha();
-    recaptchaVerifier = new authApi.RecaptchaVerifier(firebaseAuth, "phone-recaptcha", { size: "normal" });
-    phoneConfirmation = await authApi.signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifier);
-    document.getElementById("phone-code-field").hidden = false;
-    setAuthStatus("Code sent. Enter the 6 digit code from your SMS.");
-  } catch (error) {
-    console.warn("Phone verification request failed", error);
-    resetRecaptcha();
-    setAuthStatus(signInFailureMessage());
-  }
-}
-
-async function confirmPhoneCode() {
+async function confirmEmailCode() {
   const code = document.getElementById("organizer-code").value.trim();
-  if (!phoneConfirmation || !/^\d{6}$/.test(code)) {
-    setAuthStatus("Enter the 6 digit code from your SMS.");
-    return;
-  }
+  const user = firebaseAuth?.currentUser;
+  if (!user?.email || !/^\d{6}$/.test(code)) { setAuthStatus("Enter the 6-digit code sent to your email."); return; }
   try {
-    await phoneConfirmation.confirm(code);
-    phoneConfirmation = null;
-    setAuthStatus("Phone verified. Signing you in…");
-  } catch (error) {
-    console.warn("Phone verification failed", error);
-    setAuthStatus("That code could not be verified. Check it and try again.");
-  }
+    const response = await fetch("/api/otp-verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email, code }) });
+    const result = await response.json();
+    if (!response.ok || !result.verified) throw new Error(result.error || "Code verification failed.");
+    emailVerifiedUid = user.uid; verifiedOrganizer = user; updateOrganizerButton(user); closeOrganizerDialog();
+    const action = pendingAction; pendingAction = null; if (action) action();
+  } catch (error) { setAuthStatus(error.message || "That code could not be verified."); }
 }
-
 async function signOutOrganizer() {
   if (!firebaseAuth || !authApi) {
     openOrganizerDialog("Sign-in is not configured for this build yet.");
@@ -254,12 +216,9 @@ function wireAuthDialog() {
   document.getElementById("organizer-auth-dialog").addEventListener("cancel", () => {
     pendingAction = null;
   });
-  document.getElementById("organizer-auth-dialog").addEventListener("close", () => {
-    resetRecaptcha();
-  });
-  document.getElementById("google-sign-in").addEventListener("click", signInWithGoogle);
-  document.getElementById("send-phone-code").addEventListener("click", requestPhoneCode);
-  document.getElementById("confirm-phone-code").addEventListener("click", confirmPhoneCode);
+document.getElementById("google-sign-in").addEventListener("click", signInWithGoogle);
+
+  document.getElementById("confirm-email-code").addEventListener("click", confirmEmailCode);
   document.getElementById("organizer-auth-button").addEventListener("click", () => {
     if (verifiedOrganizer) signOutOrganizer();
     else openOrganizerDialog();
@@ -283,10 +242,16 @@ async function startFirebase() {
 
     authLibrary.onAuthStateChanged(firebaseAuth, async (user) => {
       verifiedOrganizer = isVerifiedOrganizer(user) ? user : null;
+      if (user?.emailVerified && !emailVerifiedUid) {
+        const dialog = document.getElementById("organizer-auth-dialog");
+        if (!dialog.open) dialog.showModal();
+        document.getElementById("email-code-field").hidden = false;
+        setAuthStatus(`Sending verification code to ${user.email}…`);
+        void fetch("/api/otp-send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email }) }).then(async (response) => { const result = await response.json(); setAuthStatus(response.ok ? `Code sent to ${user.email}. It expires in 5 minutes.` : result.error || "Could not send code."); }).catch(() => setAuthStatus("Could not send code. Check email configuration."));
+      }
       updateOrganizerButton(verifiedOrganizer);
       if (user && !verifiedOrganizer) {
-        setAuthStatus("Use a verified Google account or verify your phone number.");
-        await authLibrary.signOut(firebaseAuth);
+        setAuthStatus("Complete email verification to finish organizer sign-in.");
         return;
       }
       if (verifiedOrganizer) {
@@ -315,3 +280,4 @@ export async function initAuth(options = {}) {
   // Firebase loads in the background; it does not block initial page render.
   void startFirebase();
 }
+
