@@ -84,15 +84,10 @@ function readEventForm(form) {
 async function saveEvent(entry) {
   try {
     const organizer = getVerifiedOrganizer();
-    const organizerId = organizer ? organizer.uid : "";
-    if (organizer && isCloudReady()) {
-      const id = await createCloudEvent(entry);
-      addEvent({ ...entry, id, organizerId });
-      // Firestore remains the source of truth; publish the committed document immediately.
-    } else {
-      addEvent({ ...entry, organizerId });
-      persist();
-    }
+    if (!organizer) throw new Error("Sign in with Google as an organizer to create events.");
+    if (!isCloudReady()) throw new Error("Cloud database is still connecting. Please try again in a moment.");
+    const id = await createCloudEvent(entry);
+    addEvent({ ...entry, id, organizerId: organizer.uid });
     renderAll();
     document.dispatchEvent(new CustomEvent("xperienze:events-updated"));
     const form = document.getElementById("event-form");

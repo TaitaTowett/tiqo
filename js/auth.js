@@ -64,9 +64,7 @@ export function requireOrganizer(action) {
     action();
     return;
   }
-  if (!firebaseReady) {
-    firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
-  }
+  if (!firebaseReady) firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
   firebaseReady.then(() => {
     if (verifiedOrganizer) {
       action();
@@ -213,7 +211,11 @@ document.getElementById("google-sign-in").addEventListener("click", signInWithGo
 
 async function startFirebase() {
   const ready = REQUIRED_CONFIG_KEYS.every((key) => typeof firebaseConfig[key] === "string" && firebaseConfig[key].trim());
-  if (!ready) return;
+  if (!ready) {
+    setAuthStatus("Google sign-in is not configured for this site.");
+    firebaseReadyResolve();
+    return;
+  }
   try {
     const [appApi, authLibrary, dbLibrary] = await Promise.all([
       import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
@@ -256,6 +258,7 @@ export async function initAuth(options = {}) {
   if (typeof options.onCloudProfiles === "function") onCloudProfiles = options.onCloudProfiles;
   updateOrganizerButton(null);
   wireAuthDialog();
+  if (!firebaseReady) firebaseReady = new Promise((resolve) => { firebaseReadyResolve = resolve; });
   // Firebase loads in the background; it does not block initial page render.
   void startFirebase();
 }
