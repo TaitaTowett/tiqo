@@ -121,7 +121,7 @@ function handleEventSubmit(event) {
     toast("Check the event details.");
     return;
   }
-  saveEvent(entry);
+  requireOrganizer(() => saveEvent(entry));
 }
 
 function fillSaleEvents() {
@@ -213,8 +213,7 @@ function handleConnectionSubmit(event) {
 
 export function initForms() {
   document.getElementById("eco-create")?.addEventListener("click", () => document.getElementById("ai-button")?.click());
-  document.getElementById("create-event-button").addEventListener("click", () => {
-    requireOrganizer(() => {
+  const beginEventCreation = () => {
       openDialog("event-dialog");
       const suggestion = takeAiEvent();
       if (suggestion) {
@@ -242,8 +241,9 @@ export function initForms() {
           if (input.name.endsWith("Capacity")) input.value = tier.capacity;
         });
       }
-    });
-  });
+  };
+  document.getElementById("create-event-button").addEventListener("click", beginEventCreation);
+  document.getElementById("home-create-event")?.addEventListener("click", beginEventCreation);
   document.getElementById("event-form").addEventListener("submit", handleEventSubmit);
   document.getElementById("record-sale").addEventListener("click", () => {
     fillSaleEvents();
