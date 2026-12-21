@@ -48,11 +48,11 @@ export function startAmbientEventGraphics() {
     const startX = centerX - spacing * count / 2;
     for (let i = 0; i < count; i += 1) {
       const wave = Math.abs(Math.sin(i * 0.27 + t * 1.2) * Math.cos(i * 0.11 - t * 0.7));
-      const heightPx = 5 + wave * (height < 650 ? 27 : 42);
-      const fade = 0.15 + 0.28 * Math.sin((i / count) * Math.PI);
+      const heightPx = 8 + wave * (height < 650 ? 78 : 120);
+      const fade = 0.22 + 0.4 * Math.sin((i / count) * Math.PI);
       ctx.fillStyle = `rgba(255, 90, 31, ${fade})`;
       ctx.beginPath();
-      ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(2, spacing * 0.38), heightPx, 3);
+      ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(3, spacing * 0.56), heightPx, 4);
       ctx.fill();
     }
     ctx.strokeStyle = "rgba(255,90,31,.13)";
