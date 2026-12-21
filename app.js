@@ -55,9 +55,9 @@ function wireFilters() {
   document.getElementById("transaction-search").addEventListener("input", renderSalesDebounced);
   document.getElementById("client-search").addEventListener("input", renderPeopleDebounced);
   document.getElementById("profile-filter").addEventListener("input", renderProfilesDebounced);
-  document.getElementById("discovery-search")?.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    const query = event.currentTarget.value.trim();
+  const discoverySearch = document.getElementById("discovery-search");
+  const runDiscoverySearch = () => {
+    const query = discoverySearch.value.trim();
     if (!query) return;
     const profileMatches = getData().profiles.some((profile) => `${profile.name} ${profile.type} ${profile.location} ${(profile.tags || []).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
     const target = profileMatches ? "profiles" : "events";
@@ -65,7 +65,9 @@ function wireFilters() {
     document.getElementById(inputId).value = query;
     navigate(target);
     document.getElementById(inputId).dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  };
+  discoverySearch?.addEventListener("keydown", (event) => { if (event.key === "Enter") runDiscoverySearch(); });
+  document.getElementById("discovery-submit")?.addEventListener("click", runDiscoverySearch);
   document.querySelectorAll("[data-transaction-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       document.querySelectorAll("[data-transaction-filter]").forEach((tab) => {
