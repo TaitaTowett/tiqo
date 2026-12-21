@@ -149,7 +149,8 @@ function wireEventPage() {
 
 function renderDateKicker() {
   const today = new Intl.DateTimeFormat("en-KE", DATE_OPTIONS).format(new Date()).toUpperCase();
-  document.getElementById("workspace-date").textContent = `${today} · NAIROBI`;
+  const node = document.getElementById("workspace-date");
+  if (node) node.textContent = `${today} · NAIROBI`;
 }
 
 function bootStep(label, action) {
