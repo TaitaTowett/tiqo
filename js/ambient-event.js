@@ -49,12 +49,12 @@ export function startAmbientEventGraphics() {
     for (let i = 0; i < count; i += 1) {
       const wave = Math.abs(Math.sin(i * 0.27 + t * 1.2) * Math.cos(i * 0.11 - t * 0.7));
       const heightPx = 16 + wave * (height < 650 ? 132 : 210);
-      ctx.fillStyle = "rgba(255, 90, 31, 0.1)";
+      ctx.fillStyle = "rgba(255, 90, 31, 0.05)";
       ctx.beginPath();
       ctx.roundRect(startX + i * spacing, baseline - heightPx, Math.max(4, spacing * 0.62), heightPx, 5);
       ctx.fill();
     }
-    ctx.strokeStyle = "rgba(255,90,31,.1)";
+    ctx.strokeStyle = "rgba(255,90,31,.05)";
     ctx.beginPath();
     ctx.moveTo(startX, baseline + 2);
     ctx.lineTo(startX + spacing * count, baseline + 2);
