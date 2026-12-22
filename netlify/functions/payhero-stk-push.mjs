@@ -130,11 +130,28 @@ async function handleRequest(request) {
       })
     });
     const result = response.result || {};
-    if (!response.ok || result.success !== true || typeof result.reference !== "string" || !result.reference) {
+    if (!response.ok) {
       record.status = "failed";
-      record.message = "PayHero could not start this payment. Check your number and try again.";
+      const providerMessage = typeof result.error_message === "string"
+        ? result.error_message
+        : typeof result.message === "string" ? result.message : "";
+      const statusMessage = response.status === 401
+        ? "PayHero rejected the API credentials."
+        : response.status === 403
+          ? "PayHero rejected this account or payment channel."
+          : response.status === 429
+            ? "PayHero is temporarily rate-limiting payment requests. Wait a few minutes and retry."
+            : providerMessage || `PayHero rejected the payment request (HTTP ${response.status}).`;
+      record.message = statusMessage.slice(0, 180);
       await payments.setJSON(recordKey, record, { expiresInSeconds: 24 * 60 * 60 });
       return jsonResponse({ error: record.message }, 502);
+    }
+    if (result.success !== true || typeof result.reference !== "string" || !result.reference) {
+      record.status = "unknown";
+      record.message = "PayHero returned an incomplete response. Check payment status before retrying to avoid a duplicate prompt.";
+      await payments.setJSON(recordKey, record, { expiresInSeconds: 24 * 60 * 60 });
+      console.error("PayHero returned an incomplete payment response", { status: response.status });
+      return jsonResponse({ requestId, status: "unknown", message: record.message }, 202);
     }
     record.status = "pending";
     record.payheroReference = result.reference;
