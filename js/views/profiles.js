@@ -1,6 +1,6 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { dateLabel, money, number } from "../format.js";
-import { buildClients, getProfiles, getEventsByOrganizer, eventLinkKey } from "../store.js";
+import { buildClients, getProfiles, getEventsByOrganizer, eventLinkKey, isProfileOwner } from "../store.js";
 import { getOrganizerIdToken, getVerifiedOrganizer, requireOrganizer } from "../auth.js";
 import { paymentApiBaseUrl } from "../../firebase-config.js";
 import { emptyRow } from "./table.js";
@@ -45,6 +45,13 @@ function profileRow(profile) {
 export function renderProfiles() {
   const query = document.getElementById("profile-filter")?.value.trim().toLowerCase() || "";
   const profiles = getProfiles();
+  const ownerId = getVerifiedOrganizer()?.uid || "";
+  const ownProfile = profiles.find((profile) => isProfileOwner(profile, ownerId));
+  const ownProfileButton = document.getElementById("my-profile-button");
+  if (ownProfileButton) {
+    ownProfileButton.hidden = !ownProfile;
+    ownProfileButton.onclick = ownProfile ? () => openProfileView(ownProfile.slug || ownProfile.uid) : null;
+  }
   text("profile-total", number(profiles.length));
   const rows = profiles.filter((profile) => `${profile.name} ${profile.location || ""} ${profile.type} ${(profile.tags || []).join(" ")}`.toLowerCase().includes(query)).map(profileRow);
   const wrap = document.getElementById("profiles-table");
@@ -148,6 +155,15 @@ function renderProfileHeader(profile) {
   const subscribeButton = h("button", { class: "primary", type: "button", id: "profile-subscribe-button", text: state.subscribed ? "Subscribed" : "Subscribe" });
   const notificationsInput = h("input", { id: "profile-notifications", type: "checkbox", checked: state.notifications !== false });
   const notificationsWrap = h("label", { class: "profile-notifications", id: "profile-notifications-wrap", hidden: !state.subscribed }, notificationsInput, " Email me about new events and announcements");
+  const createEventButton = owner ? h("button", {
+    class: "primary",
+    type: "button",
+    text: "Create event",
+    onclick: () => {
+      document.getElementById("profile-view-dialog")?.close();
+      document.getElementById("create-event-button")?.click();
+    }
+  }) : null;
   followButton.hidden = owner;
   subscribeButton.hidden = owner;
   if (!owner) {
@@ -178,7 +194,7 @@ function renderProfileHeader(profile) {
       h("div", { class: "profile-stat" }, h("strong", { id: "profile-subscribers", text: number(state.subscriberCount || 0) }), h("span", { text: "subscribers" })),
       h("div", { class: "profile-stat" }, h("strong", { id: "profile-events-count", text: "0" }), h("span", { text: "events" }))
     ),
-    h("div", { class: "profile-actions" }, followButton, subscribeButton), notificationsWrap
+    h("div", { class: "profile-actions" }, followButton, subscribeButton, createEventButton), notificationsWrap
   );
   return { followButton, subscribeButton, notificationsWrap, notificationsInput, state };
 }

@@ -379,5 +379,5 @@ export function toggleLikeProfile(profileUid, likerId) {
 
 export function isProfileOwner(profile, userId) {
   if (!profile || !userId) return false;
-  return String(profile.ownerId) === String(userId);
+  return String(profile.ownerId || profile.uid) === String(userId);
 }

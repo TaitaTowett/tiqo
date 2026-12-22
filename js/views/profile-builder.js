@@ -177,6 +177,7 @@ async function handleProfileSubmit(event, onSaved) {
     closeDialog("profile-builder-dialog");
     renderProfiles();
     if (wasEditing && document.getElementById("profile-view-dialog")?.open) void openProfileView(saved.slug, { updateUrl: false });
+    else if (!wasEditing) void openProfileView(saved.slug);
     editingProfile = null;
     if (onSaved) onSaved(saved);
   } catch (error) {
