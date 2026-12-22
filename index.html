@@ -219,13 +219,18 @@
             <h1 class="title">Payments</h1>
           </div>
           <div class="actions">
+            <a class="ghost" href="#withdrawal-panel">Withdraw earnings</a>
             <button class="ghost" id="request-pos" type="button">Add connection</button>
             <button class="ghost" id="validate-ticket" type="button">Validate ticket</button>
           </div>
         </header>
-        <p class="lead">Connect a point of sale to take ticket payments at the door.</p>
-        <div id="payments-list" class="pay-list"></div>
+        <p class="lead">Manage organizer withdrawals and payment connections for ticket sales.</p>
         <section id="withdrawal-panel" class="withdrawal-panel" aria-label="Organizer withdrawals"></section>
+        <section class="payment-connections-section" aria-labelledby="payment-connections-heading">
+          <h2 id="payment-connections-heading">Payment connections</h2>
+          <p class="lead">Connect payment providers used to take ticket payments at the door.</p>
+          <div id="payments-list" class="pay-list"></div>
+        </section>
       </section>
 
       <section class="page" id="view-profiles">

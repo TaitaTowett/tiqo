@@ -2,6 +2,7 @@ import { h, replaceChildren } from "../dom.js";
 import { initials, money, dateLabel } from "../format.js";
 import { getData, completedTransactions } from "../store.js";
 import { getOrganizerIdToken, requireOrganizer } from "../auth.js";
+import { toast } from "../ui.js";
 import { paymentApiBaseUrl } from "../../firebase-config.js";
 
 const WITHDRAWAL_API = `${paymentApiBaseUrl.replace(/\/+$/, "")}/api/organizer-withdrawal`;
@@ -85,10 +86,19 @@ function renderWithdrawalPanel() {
   const root = document.getElementById("withdrawal-panel");
   if (!root) return;
   const amount = h("input", { class: "input", id: "withdrawal-amount", type: "number", min: "100", step: "100", placeholder: "e.g. 5000", required: true });
-  const channel = h("select", { class: "input", id: "withdrawal-channel" },
-    h("option", { value: "mpesa", text: "M-Pesa" }),
-    h("option", { value: "bank", text: "Bank transfer" }),
-    h("option", { value: "till", text: "M-Pesa till" })
+  const channel = h("input", { type: "hidden", id: "withdrawal-channel", value: "mpesa" });
+  const channelChoices = h("div", { class: "withdrawal-channel-choices", role: "radiogroup", "aria-label": "Payout channel" },
+    ...[
+      ["mpesa", "M-Pesa", "Send payout to a mobile number", "M"],
+      ["bank", "Bank transfer", "Send payout to a bank account", "B"],
+      ["till", "M-Pesa till", "Send payout to a business till", "T"]
+    ].map(([value, title, description, mark]) => h("button", {
+      class: `withdrawal-channel-card${value === "mpesa" ? " selected" : ""}`,
+      type: "button",
+      role: "radio",
+      "aria-checked": value === "mpesa" ? "true" : "false",
+      dataset: { withdrawalChannel: value }
+    }, h("span", { class: "withdrawal-channel-mark", text: mark }), h("strong", { text: title }), h("small", { text: description })))
   );
   const phone = h("input", { class: "input", id: "withdrawal-phone", type: "tel", inputmode: "tel", placeholder: "0712 345 678", required: true });
   const bankName = h("input", { class: "input", id: "withdrawal-bank-name", type: "text", maxlength: "80", placeholder: "Bank name", required: true });
@@ -113,7 +123,7 @@ function renderWithdrawalPanel() {
     h("p", { class: "lead", text: "Choose M-Pesa, bank, or till details for your payout. XPERIENZE retains a 5% service fee. Payouts are sent after the platform processes the request." }),
     h("form", { class: "withdrawal-form", id: "withdrawal-form" },
       h("label", { class: "field" }, "Amount to withdraw (KES)", amount),
-      h("label", { class: "field" }, "Payout channel", channel),
+      h("fieldset", { class: "withdrawal-channel-field" }, h("legend", { text: "Choose a payout channel" }), channelChoices, channel),
       h("div", { class: "withdrawal-fields", id: "withdrawal-mpesa-fields" }, h("label", { class: "field" }, "M-Pesa number", phone)),
       bankFields,
       tillFields,
@@ -130,6 +140,15 @@ function renderWithdrawalPanel() {
   const form = document.getElementById("withdrawal-form");
   const channelInput = document.getElementById("withdrawal-channel");
   const amountInput = document.getElementById("withdrawal-amount");
+  form.querySelectorAll("[data-withdrawal-channel]").forEach((choice) => choice.addEventListener("click", () => {
+    channelInput.value = choice.dataset.withdrawalChannel;
+    form.querySelectorAll("[data-withdrawal-channel]").forEach((item) => {
+      const selected = item === choice;
+      item.classList.toggle("selected", selected);
+      item.setAttribute("aria-checked", String(selected));
+    });
+    channelInput.dispatchEvent(new Event("change"));
+  }));
   const updateEstimate = () => {
     const gross = Math.max(0, Number(amountInput.value) || 0);
     const fee = Math.round(gross * 500 / 10000);
@@ -184,6 +203,7 @@ function renderWithdrawalPanel() {
       note.textContent = response.ok ? `${result.message} Payout after fee: ${money(result.request.netAmount)}.` : (result.error || "Could not submit the request.");
       if (response.ok) {
         form.reset();
+        form.querySelector('[data-withdrawal-channel="mpesa"]')?.click();
         channelInput.dispatchEvent(new Event("change"));
         updateEstimate();
         await loadWithdrawalWallet();
