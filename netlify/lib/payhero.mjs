@@ -36,8 +36,9 @@ export function getPayHeroConfig() {
 
 export async function verifyPayHeroChannel(config) {
   if (verifiedChannelUntil > Date.now()) return;
-  const { ok, result } = await payHeroRequest("/payment_channels?is_active=true", config);
-  if (!ok || !Array.isArray(result?.payment_channels)) throw new Error("Could not verify the configured PayHero payment channel.");
+  const { ok, status, result } = await payHeroRequest("/payment_channels?is_active=true", config);
+  if (!ok) throw new Error(`PayHero returned HTTP ${status} while checking payment channels.`);
+  if (!Array.isArray(result?.payment_channels)) throw new Error("PayHero returned an unexpected payment channel response.");
   const channel = result.payment_channels.find((item) => Number(item.id) === config.channelId);
   if (!channel || Number(channel.account_id) !== config.accountId || channel.is_active !== true) {
     throw new Error("The configured PayHero channel is inactive or does not belong to the configured account.");
