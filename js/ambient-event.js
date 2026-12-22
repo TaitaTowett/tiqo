@@ -68,6 +68,7 @@ export function startAmbientEventGraphics() {
     const spin = t * 0.24;
 
     ctx.save();
+    ctx.globalAlpha = 0.05;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     const glow = ctx.createRadialGradient(cx - radius * 0.4, cy - radius * 0.48, 3, cx, cy, radius);
