@@ -40,3 +40,5 @@ Set these values as private environment variables in Vercel:
 - `UPSTASH_REDIS_REST_TOKEN`
 
 The API verifies that channel `16914` is active and belongs to account `15304` before starting an M-Pesa STK push. Payment status is reconciled with PayHero before the UI confirms payment. Upstash Redis is used for rate limits and temporary payment state. The PayHero endpoint configured here handles M-Pesa STK payments; card payments are not enabled by this integration.
+
+After changing Vercel environment variables, redeploy the latest `main` deployment so the API functions receive the updated values. The GitHub Pages workflow publishes the static frontend separately.
