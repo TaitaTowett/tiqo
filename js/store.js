@@ -148,7 +148,7 @@ export function addProfile(profile) {
   const next = {
     uid: profile.uid || `prof_${crypto.randomUUID().slice(0, 8)}`,
     name: String(profile.name || "").trim(),
-    slug: uniqueProfileSlug(profile.name),
+    slug: profile.slug || uniqueProfileSlug(profile.name),
     type: profile.type || "person",
     bio: String(profile.bio || ""),
     location: String(profile.location || ""),
@@ -156,6 +156,10 @@ export function addProfile(profile) {
     avatarUrl: profile.avatarUrl || "",
     coverUrl: profile.coverUrl || "",
     logoUrl: profile.logoUrl || "",
+    email: profile.email || "",
+    phone: profile.phone || "",
+    socials: profile.socials && typeof profile.socials === "object" ? profile.socials : {},
+    mediaItems: Array.isArray(profile.mediaItems) ? profile.mediaItems : [],
     accentColor: profile.accentColor || "#c650f2",
     layout: profile.layout || "modern",
     ownerId: profile.ownerId || "",
@@ -165,7 +169,7 @@ export function addProfile(profile) {
     updatedAt: new Date().toISOString()
   };
   if (!next.name) throw new Error("Profile name is required.");
-  if (!["person", "club", "organization"].includes(next.type)) next.type = "person";
+  if (!["person", "dj", "mc", "singer", "venue", "club", "organization", "tour"].includes(next.type)) next.type = "person";
   data.profiles = [...data.profiles, next];
   persist();
   return next;

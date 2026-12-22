@@ -11,7 +11,7 @@ import {
   replaceEvent,
   persist
 } from "./store.js";
-import { createCloudEvent, getCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer, updateCloudEvent } from "./auth.js";
+import { createCloudEvent, getCloudEvent, getVerifiedOrganizer, isCloudEventOwner, isCloudReady, notifyProfileSubscribersAboutEvent, requireOrganizer, updateCloudEvent } from "./auth.js";
 import { setView } from "./router.js";
 import { toast } from "./ui.js";
 import { renderAll, setActiveView } from "./views/index.js";
@@ -48,6 +48,14 @@ function readLogoFile(file) {
     reader.onerror = () => reject(new Error("Could not read that logo image."));
     reader.readAsDataURL(file);
   });
+}
+
+function showEventLogo(source) {
+  const preview = document.getElementById("event-logo-preview");
+  if (!preview) return;
+  preview.hidden = !source;
+  if (source) preview.src = source;
+  else preview.removeAttribute("src");
 }
 
 async function readEventForm(form) {
@@ -121,13 +129,15 @@ async function saveEvent(entry) {
       replaceEvent(editingEventId, saved);
     } else {
       const id = await createCloudEvent(entry);
-      saved = addEvent({ ...entry, id, organizerId: organizer.uid });
+      saved = addEvent({ ...entry, id, organizerId: organizer.uid, organizerEmail: organizer.email || "" });
+      void notifyProfileSubscribersAboutEvent(id);
     }
     setActiveView("events");
     renderAll();
     document.dispatchEvent(new CustomEvent("xperienze:events-updated"));
     const form = document.getElementById("event-form");
     form.reset();
+    showEventLogo("");
     closeDialog("event-dialog");
     toast(editingEventId ? `“${entry.name}” was updated.` : `“${entry.name}” was saved and is ready to share.`);
     editingEventId = null;
@@ -260,6 +270,7 @@ export function initForms() {
   const beginEventCreation = () => {
       editingEventId = null;
       document.getElementById("event-form").reset();
+      showEventLogo("");
       document.getElementById("event-form-status").textContent = "";
       document.querySelector("#event-form button[type='submit']").textContent = "Create event";
       openDialog("event-dialog");
@@ -293,6 +304,19 @@ export function initForms() {
   document.getElementById("create-event-button").addEventListener("click", beginEventCreation);
   document.getElementById("home-create-event")?.addEventListener("click", beginEventCreation);
   document.getElementById("event-form").addEventListener("submit", handleEventSubmit);
+  document.querySelector("#event-form [name='logoFile']")?.addEventListener("change", async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) { showEventLogo(""); return; }
+    try {
+      showEventLogo(await readLogoFile(file));
+      document.getElementById("event-form-status").textContent = "Logo selected. It will be saved with your event.";
+    } catch (error) {
+      input.value = "";
+      showEventLogo("");
+      document.getElementById("event-form-status").textContent = error.message;
+    }
+  });
   document.getElementById("record-sale").addEventListener("click", () => {
     fillSaleEvents();
     fillSaleTiers();
@@ -315,8 +339,8 @@ export function editEventFromId(eventId) {
       // Check canonical Firestore data instead of a possibly stale browser copy.
       const item = await getCloudEvent(eventId);
       const organizer = getVerifiedOrganizer();
-      if (item.organizerId !== organizer?.uid) {
-        toast(`This event’s Firestore owner does not match the signed-in Google account${organizer?.email ? ` (${organizer.email})` : ""}.`);
+      if (!isCloudEventOwner(item, organizer)) {
+        toast(`This event is not linked to ${organizer?.email || "the signed-in Google account"}. Sign in with the Google account that created it, or ask XPERIENZE support to verify and migrate its owner.`);
         return;
       }
       if (!replaceEvent(item.id, item)) addEvent(item);
@@ -325,6 +349,7 @@ export function editEventFromId(eventId) {
       form.reset();
       form.elements.namedItem("name").value = item.name || "";
       form.elements.namedItem("description").value = item.description || "";
+      showEventLogo(item.logoUrl || "");
       form.elements.namedItem("category").value = item.category || "Other";
       form.elements.namedItem("date").value = item.date || "";
       form.elements.namedItem("time").value = item.time || "09:00";

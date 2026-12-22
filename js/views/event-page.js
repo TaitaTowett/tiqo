@@ -1,6 +1,6 @@
 import { text } from "../dom.js";
 import { dateLabel, money } from "../format.js";
-import { eventTickets, getEvent, getTicketTiers } from "../store.js";
+import { eventTickets, getEvent, getProfiles, getTicketTiers } from "../store.js";
 import { paymentApiBaseUrl } from "../../firebase-config.js";
 
 const PAYMENT_API = paymentApiBaseUrl.replace(/\/+$/, "");
@@ -101,11 +101,35 @@ export function renderSharedEvent(eventId) {
   const logo = document.getElementById("shared-event-logo");
   if (logo) {
     logo.hidden = !event.logoUrl;
-    if (event.logoUrl) logo.src = event.logoUrl;
+    if (event.logoUrl) {
+      logo.src = event.logoUrl;
+      logo.alt = `${event.name} flyer or logo`;
+    }
     else logo.removeAttribute("src");
   }
   text("shared-event-name", event.name);
   text("shared-event-meta", `${dateLabel(event.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${event.time}`);
+  const host = getProfiles().find((profile) => profile.uid === event.organizerId || profile.ownerId === event.organizerId);
+  const hostNode = document.getElementById("shared-event-organizer");
+  if (hostNode) {
+    hostNode.replaceChildren();
+    if (host) {
+      hostNode.append("Hosted by ");
+      if (host.avatarUrl || host.logoUrl) {
+        const image = document.createElement("img");
+        image.className = "shared-event-host-avatar";
+        image.src = host.avatarUrl || host.logoUrl;
+        image.alt = "";
+        hostNode.append(image);
+      }
+      const link = document.createElement("button");
+      link.className = "link";
+      link.type = "button";
+      link.dataset.viewProfile = host.slug || host.uid;
+      link.textContent = host.name;
+      hostNode.append(link);
+    }
+  }
   text("shared-event-venue", event.venue);
   text("shared-event-price", money(tiers[0]?.price || event.price));
   const totalRemaining = Math.max(0, Number(event.capacity) - eventTickets(event.id));

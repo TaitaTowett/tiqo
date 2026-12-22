@@ -59,6 +59,42 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function validProfileImage(image) {
+      return image is string && image.size() <= 350000 &&
+        (image == '' || image.matches('^https://.*$') || image.matches('^data:image/(png|jpeg);base64,.*$'));
+    }
+
+    function validProfileMedia(media) {
+      return media is map && media.keys().hasAll(['type', 'title', 'url']) &&
+        media.keys().hasOnly(['type', 'title', 'url', 'artworkUrl']) &&
+        media.type in ['audio', 'video'] && media.title is string && media.title.size() <= 80 &&
+        media.url is string && media.url.size() <= 1500 && media.url.matches('^https://.*$') &&
+        (!media.keys().hasAny(['artworkUrl']) ||
+          (media.artworkUrl is string && media.artworkUrl.size() <= 1500 && media.artworkUrl.matches('^https://.*$')));
+    }
+
+    function validOrganizerProfile(data) {
+      return data.keys().hasAll(['name', 'slug', 'type', 'bio', 'location', 'tags', 'avatarUrl', 'coverUrl', 'logoUrl', 'accentColor', 'layout', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'slug', 'type', 'bio', 'location', 'tags', 'avatarUrl', 'coverUrl', 'logoUrl', 'email', 'phone', 'socials', 'mediaItems', 'accentColor', 'layout', 'ownerId', 'createdAt', 'updatedAt', 'verified']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.matches('^[a-z0-9-]{1,60}$') &&
+        data.type in ['person', 'dj', 'mc', 'singer', 'venue', 'club', 'organization', 'tour'] &&
+        data.bio is string && data.bio.size() <= 500 && data.location is string && data.location.size() <= 120 &&
+        data.tags is list && data.tags.size() <= 20 &&
+        validProfileImage(data.avatarUrl) && validProfileImage(data.coverUrl) && validProfileImage(data.logoUrl) &&
+        data.accentColor is string && data.accentColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.layout in ['modern', 'classic', 'bold'] && data.ownerId is string &&
+        (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 254)) &&
+        (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!data.keys().hasAny(['socials']) || (data.socials is map && data.socials.keys().hasOnly(['instagram', 'tiktok', 'youtube', 'website']))) &&
+        (!data.keys().hasAny(['mediaItems']) ||
+          (data.mediaItems is list && data.mediaItems.size() <= 3 &&
+            (data.mediaItems.size() < 1 || validProfileMedia(data.mediaItems[0])) &&
+            (data.mediaItems.size() < 2 || validProfileMedia(data.mediaItems[1])) &&
+            (data.mediaItems.size() < 3 || validProfileMedia(data.mediaItems[2])))) &&
+        (!data.keys().hasAny(['verified']) || data.verified == true);
+    }
+
     match /events/{eventId} {
       // Public event details only. Never store attendee or payment details here.
       allow read: if true;
@@ -73,6 +109,19 @@ service cloud.firestore {
         validEvent(request.resource.data);
       allow delete: if verifiedOrganizer() &&
         resource.data.organizerId == request.auth.uid;
+    }
+
+    match /organizers/{organizerId} {
+      allow read: if true;
+      allow create: if verifiedOrganizer() && request.auth.uid == organizerId &&
+        request.resource.data.ownerId == request.auth.uid &&
+        !request.resource.data.keys().hasAny(['verified']) && validOrganizerProfile(request.resource.data);
+      allow update: if verifiedOrganizer() && request.auth.uid == organizerId &&
+        resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        (!resource.data.keys().hasAny(['verified']) || resource.data.verified != true || request.resource.data.verified == true) &&
+        validOrganizerProfile(request.resource.data);
+      allow delete: if verifiedOrganizer() && request.auth.uid == organizerId && resource.data.ownerId == request.auth.uid;
     }
 
     // Attendee, order and payment collections are server-owned. Nothing in

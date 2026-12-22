@@ -1,6 +1,7 @@
 import { createStore } from "../lib/storage.mjs";
 import { checkRateLimit } from "../lib/rate-limit.mjs";
 import { corsPreflight, getPayHeroConfig, jsonResponse, reconcilePayHeroPayment, withCors } from "../lib/payhero.mjs";
+import { recordOrganizerSettlement } from "../lib/organizer-ledger.mjs";
 
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const payments = createStore("tiqo-payhero-payments");
@@ -31,7 +32,8 @@ async function handleRequest(request) {
     try {
       const config = getPayHeroConfig();
       record = await reconcilePayHeroPayment(record, config);
-      await payments.setJSON(`request:${requestId}`, record, { expiresInSeconds: 24 * 60 * 60 });
+      if (record.status === "succeeded") await recordOrganizerSettlement(record);
+      await payments.setJSON(`request:${requestId}`, record, record.status === "succeeded" ? {} : { expiresInSeconds: 24 * 60 * 60 });
     } catch (error) {
       console.error("PayHero status check failed", { name: error?.name || "Error" });
     }

@@ -1,4 +1,4 @@
-import { firebaseConfig, firestoreDatabaseId } from "../firebase-config.js";
+import { firebaseConfig, firestoreDatabaseId, paymentApiBaseUrl } from "../firebase-config.js";
 import { toast } from "./ui.js";
 
 const FIREBASE_VERSION = "13.5.1";
@@ -26,6 +26,20 @@ export function isVerifiedOrganizer(user) {
 
 export function getVerifiedOrganizer() {
   return verifiedOrganizer;
+}
+
+export function isCloudEventOwner(event, user = verifiedOrganizer) {
+  if (!event || !user) return false;
+  if (event.organizerId === user.uid) return true;
+  if (!user.email || user.emailVerified !== true) return false;
+  const email = user.email.trim().toLowerCase();
+  return String(event.organizerEmail || "").trim().toLowerCase() === email
+    || String(event.organizerId || "").trim().toLowerCase() === email;
+}
+
+export async function getOrganizerIdToken() {
+  if (!verifiedOrganizer) return "";
+  return verifiedOrganizer.getIdToken();
 }
 
 export function isCloudReady() {
@@ -119,9 +133,19 @@ export async function createCloudEvent(entry) {
     ticketTiers: entry.ticketTiers,
     icon: entry.icon,
     organizerId: verifiedOrganizer.uid,
+    organizerEmail: verifiedOrganizer.email || "",
     createdAt: dbApi.serverTimestamp()
   };
-  const eventRef = await dbApi.addDoc(dbApi.collection(firestore, "events"), record);
+  let eventRef;
+  try {
+    eventRef = await dbApi.addDoc(dbApi.collection(firestore, "events"), record);
+  } catch (error) {
+    // Keep event creation compatible with already-deployed rules while the
+    // organizerEmail rule update is being deployed.
+    if (error?.code !== "permission-denied") throw error;
+    const { organizerEmail, ...legacyRecord } = record;
+    eventRef = await dbApi.addDoc(dbApi.collection(firestore, "events"), legacyRecord);
+  }
   return eventRef.id;
 }
 
@@ -137,8 +161,8 @@ export async function updateCloudEvent(eventId, entry) {
   const ref = dbApi.doc(firestore, "events", eventId);
   const current = await dbApi.getDoc(ref);
   if (!current.exists()) throw new Error("This event no longer exists. Refresh the events list and try again.");
-  if (current.data().organizerId !== verifiedOrganizer.uid) throw new Error("Only the event’s organizer can edit its details.");
-  await dbApi.updateDoc(ref, {
+  if (!isCloudEventOwner(current.data())) throw new Error("This event belongs to a different Firebase organizer account.");
+  const updates = {
     name: entry.name,
     category: entry.category,
     venue: entry.venue,
@@ -150,9 +174,18 @@ export async function updateCloudEvent(eventId, entry) {
     initialSales: entry.initialSales,
     description: entry.description,
     ticketTiers: entry.ticketTiers,
+    organizerId: verifiedOrganizer.uid,
+    organizerEmail: verifiedOrganizer.email || "",
     ...(entry.logoUrl ? { logoUrl: entry.logoUrl } : { logoUrl: dbApi.deleteField() })
-  });
-  return { ...entry, id: eventId, organizerId: verifiedOrganizer.uid, createdAt: current.data().createdAt };
+  };
+  try {
+    await dbApi.updateDoc(ref, updates);
+  } catch (error) {
+    if (error?.code !== "permission-denied" || current.data().organizerId !== verifiedOrganizer.uid) throw error;
+    const { organizerEmail, ...legacyUpdates } = updates;
+    await dbApi.updateDoc(ref, legacyUpdates);
+  }
+  return { ...entry, id: eventId, organizerId: verifiedOrganizer.uid, organizerEmail: verifiedOrganizer.email || "", createdAt: current.data().createdAt };
 }
 
 export async function saveCloudOrganizerProfile(profile) {
@@ -171,14 +204,41 @@ export async function saveCloudOrganizerProfile(profile) {
     avatarUrl: profile.avatarUrl,
     coverUrl: profile.coverUrl,
     logoUrl: profile.logoUrl,
+    email: profile.email || verifiedOrganizer.email || "",
+    phone: profile.phone || "",
+    socials: profile.socials || {},
+    mediaItems: Array.isArray(profile.mediaItems) ? profile.mediaItems : [],
     accentColor: profile.accentColor,
     layout: profile.layout,
     ownerId: verifiedOrganizer.uid,
+    ...(current.exists() && current.data().verified === true ? { verified: true } : {}),
     createdAt: current.exists() ? current.data().createdAt : dbApi.serverTimestamp(),
     updatedAt: dbApi.serverTimestamp()
   };
   await dbApi.setDoc(profileRef, record);
   return { uid: verifiedOrganizer.uid, ...profile, ownerId: verifiedOrganizer.uid };
+}
+
+export async function deleteCloudOrganizerProfile(profileId) {
+  if (!firestore || !dbApi || !verifiedOrganizer || profileId !== verifiedOrganizer.uid) {
+    throw new Error("Only the signed-in profile owner can delete this profile.");
+  }
+  await dbApi.deleteDoc(dbApi.doc(firestore, "organizers", profileId));
+}
+
+export async function notifyProfileSubscribersAboutEvent(eventId) {
+  const token = await getOrganizerIdToken();
+  if (!token) return;
+  try {
+    const response = await fetch(`${paymentApiBaseUrl.replace(/\/+$/, "")}/api/profile-relationships`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "event-created", eventId })
+    });
+    if (!response.ok) console.warn("Profile subscribers could not be notified", { status: response.status });
+  } catch (error) {
+    console.warn("Profile subscribers could not be notified", { name: error?.name || "Error" });
+  }
 }
 
 async function signInWithGoogle() {

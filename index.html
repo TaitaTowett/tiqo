@@ -59,7 +59,7 @@
             <button type="button" class="eco-tile eco-ai" id="eco-create"><span class="eco-index">03 / CREATE</span><b>Xperienze AI</b><span>Plan and shape your next event with AI ↗</span></button>
             <button type="button" class="eco-tile eco-ticket" data-open-view="events"><span class="eco-index">04 / YOUR PLACE</span><b>Tickets</b><span>Find your place in the room ↗</span></button>
           </div><div class="eco-banner"><span>Your next experience starts here.</span><button id="home-create-event" type="button" class="primary">Create event</button></div>
-          <div class="eco-contact"><span>Let’s make something memorable</span><a class="eco-contact-button" href="tel:0739478556">Contact us <span>↗</span></a><a href="tel:0739478556">0739478556</a><a href="mailto:xpereienze@gmail.com">xpereienze@gmail.com</a></div>
+          <div class="eco-contact"><span>Let’s make something memorable</span><a class="eco-contact-button" href="tel:0739478556">Contact us <span>↗</span></a><a href="tel:0739478556">0739478556</a><a href="mailto:xperienzetickets@gmail.com">xperienzetickets@gmail.com</a></div>
         </section>
         <div class="stats">
           <div class="stat stat-lead"><span class="stat-label">Gross sales</span><strong id="metric-gross">—</strong></div>
@@ -92,6 +92,7 @@
             <img id="shared-event-logo" class="shared-event-logo" alt="" hidden>
             <h1 class="title" id="shared-event-name">Event</h1>
             <p class="lead" id="shared-event-meta"></p>
+            <p class="shared-event-host" id="shared-event-organizer"></p>
           </div>
           <button class="ghost" type="button" data-open-view="events">Back</button>
         </header>
@@ -224,6 +225,7 @@
         </header>
         <p class="lead">Connect a point of sale to take ticket payments at the door.</p>
         <div id="payments-list" class="pay-list"></div>
+        <section id="withdrawal-panel" class="withdrawal-panel" aria-label="Organizer withdrawals"></section>
       </section>
 
       <section class="page" id="view-profiles">
@@ -234,6 +236,7 @@
           </div>
           <div class="actions">
             <button class="ghost" id="export-profiles" type="button">Export</button>
+            <button class="ghost" id="my-connections-button" type="button">Following &amp; subscriptions</button>
             <button class="ghost" id="build-profile-button" type="button">Build profile</button>
           </div>
         </header>
@@ -266,8 +269,9 @@
         </header>
         <label class="field">Name<input class="input" name="name" required maxlength="80" placeholder="Nairobi Design Week"></label>
         <label class="field">Description<input class="input" name="description" maxlength="500" placeholder="What should guests know?"></label>
-        <label class="field">Event logo image (JPEG or PNG, optional)<input class="input" name="logoFile" type="file" accept="image/jpeg,image/png" aria-describedby="event-logo-hint"></label>
-        <p class="note" id="event-logo-hint">Choose a JPEG or PNG image up to 250 KB.</p>
+        <label class="field event-logo-picker">Add an event flyer or logo <span>Choose a JPEG or PNG image · up to 250 KB</span><input class="input" name="logoFile" type="file" accept="image/jpeg,image/png" aria-describedby="event-logo-hint"></label>
+        <img id="event-logo-preview" class="event-logo-preview" alt="Event flyer or logo preview" hidden>
+        <p class="note" id="event-logo-hint">It will appear in Events, on the event page, and on your organizer profile.</p>
         <div class="form-pair">
           <label class="field">Type
             <select class="input" name="category">
@@ -375,20 +379,24 @@
         <button class="close" type="button" data-close-dialog aria-label="Close">×</button>
       </header>
       <div class="profile-header-band" id="profile-preview">
-        <div id="profile-avatar" class="avatar-ring" style="background:var(--surface-strong);display:grid;place-items:center;font-weight:700;font-size:24px;color:var(--text);"></div>
-        <h3 id="profile-name" style="margin:0 0 4px;font-size:22px;font-weight:600;"></h3>
-        <p id="profile-type" style="margin:0 0 10px;color:var(--muted);font-size:13px;"></p>
-        <p id="profile-bio" style="margin:0 0 16px;color:var(--faint);font-size:14px;text-align:center;"></p>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;" id="profile-tags"></div>
+        <div id="profile-cover" class="profile-cover"></div>
+        <div class="profile-hero-content">
+          <div id="profile-avatar" class="profile-avatar"></div>
+          <div class="profile-heading"><div class="profile-name-line"><h3 id="profile-name"></h3><span id="profile-verified" class="profile-verified" hidden>Verified</span></div>
+            <p id="profile-type"></p><p id="profile-bio"></p><div id="profile-tags" class="profile-tags"></div>
+          </div>
+          <div id="profile-socials" class="profile-socials"></div>
+        </div>
         <div class="profile-stats-row">
           <div class="profile-stat"><strong id="profile-followers">0</strong><span>followers</span></div>
-          <div class="profile-stat"><strong id="profile-likes">0</strong><span>likes</span></div>
+          <div class="profile-stat"><strong id="profile-subscribers">0</strong><span>subscribers</span></div>
           <div class="profile-stat"><strong id="profile-events-count">0</strong><span>events</span></div>
         </div>
         <div class="profile-actions">
           <button class="ghost wide" id="profile-follow-button" type="button">Follow</button>
-          <button class="ghost wide" id="profile-like-button" type="button">Like</button>
+          <button class="primary wide" id="profile-subscribe-button" type="button">Subscribe</button>
         </div>
+        <label class="profile-notifications" id="profile-notifications-wrap" hidden><input id="profile-notifications" type="checkbox" checked> Email me about new events and updates</label>
       </div>
       <div id="profile-events-list" style="padding:0 24px 24px;border-top:1px solid var(--line);"></div>
       <div class="modal-actions" style="justify-content:center;margin-top:12px;">
@@ -397,6 +405,12 @@
         <button class="ghost" type="button" data-close-dialog>Close</button>
       </div>
       <input type="hidden" id="profile-slug">
+    </dialog>
+
+    <dialog id="my-connections-dialog" class="modal modal-auth profile-connections-dialog">
+      <header class="modal-head"><h2>Your connections</h2><button class="close" type="button" data-close-dialog aria-label="Close">×</button></header>
+      <p class="lead">Profiles you follow and organisers you subscribe to.</p>
+      <div class="connections-columns"><section><h3>Following</h3><div id="my-following-list"></div></section><section><h3>Subscriptions</h3><div id="my-subscriptions-list"></div></section></div>
     </dialog>
 
     <dialog id="ai-dialog" class="modal modal-auth">

@@ -10,9 +10,10 @@ import { renderSharedEvent, startTicketCheckout, updateRouteLink, updateTicketTo
 import { renderAll, setActiveView } from "./js/views/index.js";
 import { renderEvents } from "./js/views/events.js";
 import { renderPeople } from "./js/views/people.js";
-import { renderProfiles, openProfileView } from "./js/views/profiles.js";
+import { renderProfiles, openProfileView, openMyConnections } from "./js/views/profiles.js";
 import { initProfileBuilder } from "./js/views/profile-builder.js";
 import { renderSales, setChannelFilter } from "./js/views/sales.js";
+import { checkPayHeroReadiness } from "./js/views/payments.js";
 import { showReceipt, openReceiptValidator } from "./js/views/receipt.js";
 import { initAi } from "./js/views/ai.js";
 import { startAmbientEventGraphics } from "./js/ambient-event.js";
@@ -132,14 +133,24 @@ function wireRowActions() {
       }
       return;
     }
-    if (event.target.closest("[data-pos-action]")) {
-      toast("Live payment credentials are added once the backend is connected.");
+    const paymentAction = event.target.closest("[data-pos-action]");
+    if (paymentAction) {
+      if (paymentAction.dataset.posAction === "mpesa") await checkPayHeroReadiness();
+      else toast("This payment connection is not configured yet. PayHero M-Pesa is the current live checkout channel.");
+      return;
     }
     const viewProfile = event.target.closest("[data-view-profile]");
     if (viewProfile) {
       openProfileView(viewProfile.dataset.viewProfile);
+      return;
     }
   });
+}
+
+function openProfileRouteFromUrl() {
+  const profile = new URLSearchParams(window.location.search).get("profile");
+  if (profile) openProfileView(profile, { updateUrl: false });
+  else document.getElementById("profile-view-dialog")?.close();
 }
 
 function wireEventPage() {
@@ -171,6 +182,14 @@ function boot() {
       replaceData({ events, transactions: [], pos: [] });
       renderAll();
       if (sharedEventId()) renderSharedEvent(sharedEventId());
+    },
+    onCloudProfiles: (profiles) => {
+      const current = getData();
+      replaceData({ events: current.events, transactions: current.transactions, pos: current.pos, profiles });
+      renderAll();
+      openProfileRouteFromUrl();
+      const sharedId = sharedEventId();
+      if (sharedId) renderSharedEvent(sharedId);
     }
   }));
   bootStep("date", renderDateKicker);
@@ -180,6 +199,14 @@ function boot() {
   bootStep("search and filters", wireFilters);
   bootStep("exports", wireExports);
   bootStep("row actions", wireRowActions);
+  document.getElementById("profile-view-dialog")?.addEventListener("close", () => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("profile")) return;
+    url.searchParams.delete("profile");
+    window.history.replaceState(null, "", url);
+  });
+  window.addEventListener("popstate", openProfileRouteFromUrl);
+  document.getElementById("my-connections-button")?.addEventListener("click", openMyConnections);
   bootStep("event page", wireEventPage);
   bootStep("event forms", initForms);
   bootStep("profiles", initProfileBuilder);

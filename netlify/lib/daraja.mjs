@@ -36,7 +36,7 @@ export function corsPreflight(request) {
   if (!allowed) return new Response(null, { status: 403 });
   const headers = new Headers({
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Accept",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   });

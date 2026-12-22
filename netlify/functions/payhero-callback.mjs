@@ -1,5 +1,6 @@
 import { createStore } from "../lib/storage.mjs";
 import { getPayHeroConfig, jsonResponse, reconcilePayHeroPayment, corsPreflight, withCors } from "../lib/payhero.mjs";
+import { recordOrganizerSettlement } from "../lib/organizer-ledger.mjs";
 
 const payments = createStore("tiqo-payhero-payments");
 const MAX_BODY_BYTES = 16 * 1024;
@@ -34,7 +35,8 @@ async function handleRequest(request) {
     const config = getPayHeroConfig();
     record = await reconcilePayHeroPayment(record, config, response.Transaction_Reference || record.payheroReference);
     if (record.status !== "pending") {
-      await payments.setJSON(key, record, { expiresInSeconds: 24 * 60 * 60 });
+      if (record.status === "succeeded") await recordOrganizerSettlement(record);
+      await payments.setJSON(key, record, record.status === "succeeded" ? {} : { expiresInSeconds: 24 * 60 * 60 });
     }
   } catch (error) {
     console.error("Could not reconcile PayHero callback", { name: error?.name || "Error" });

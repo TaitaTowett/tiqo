@@ -7,7 +7,7 @@ const MAX_AMOUNT_KES = 10000000;
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,150}$/;
 const payments = createStore("tiqo-payhero-payments");
-const DEFAULT_PAYMENT_ALERT_EMAIL = "xpereienze@gmail.com";
+const DEFAULT_PAYMENT_ALERT_EMAIL = "xperienzetickets@gmail.com";
 
 function isMerchantWalletInsufficient(message) {
   const text = String(message || "").toLowerCase();
@@ -78,6 +78,7 @@ async function getEventTicket(eventId, tierId, quantity) {
   const document = await response.json();
   const fields = document.fields || {};
   const eventName = fields.name?.stringValue || "";
+  const organizerId = fields.organizerId?.stringValue || "";
   const tiers = fields.ticketTiers?.arrayValue?.values?.map(decodeTier) || [];
   if (!tiers.length) {
     tiers.push({ id: "regular", name: "Regular", price: numberField(fields.price), capacity: numberField(fields.capacity) });
@@ -91,7 +92,8 @@ async function getEventTicket(eventId, tierId, quantity) {
   }
   const amount = tier.price * quantity;
   if (!Number.isSafeInteger(amount) || amount > MAX_AMOUNT_KES) throw eventError("The payment amount is outside the allowed range.");
-  return { eventName: eventName.slice(0, 80), tierName: tier.name, amount };
+  if (!organizerId) throw eventError("This event is not linked to an organizer account.", 409);
+  return { eventName: eventName.slice(0, 80), tierName: tier.name, organizerId, amount };
 }
 
 async function handleRequest(request) {
@@ -124,7 +126,7 @@ async function handleRequest(request) {
   let eventTicket;
   try { eventTicket = await getEventTicket(eventId, tierId, quantity); }
   catch (error) { return jsonResponse({ error: error.message || "Could not verify this event ticket." }, error.status || 503); }
-  const { amount, eventName, tierName } = eventTicket;
+  const { amount, eventName, tierName, organizerId } = eventTicket;
   const providerPhone = phone.startsWith("254") ? `0${phone.slice(3)}` : phone;
 
   let config;
@@ -140,6 +142,7 @@ async function handleRequest(request) {
     externalReference,
     phone,
     eventId,
+    organizerId,
     eventName,
     tierName,
     quantity,

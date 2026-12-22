@@ -36,11 +36,15 @@ Set these values as private environment variables in Vercel:
 - `PAYHERO_CHANNEL_ID=16914`
 - `SITE_URL=https://xperienze.co.ke`
 - `PAYHERO_CALLBACK_URL=https://xperienze.vercel.app/api/payhero-callback`
-- `PAYMENT_ALERT_EMAIL=xpereienze@gmail.com`
+- `PAYMENT_ALERT_EMAIL=xperienzetickets@gmail.com`
 - `RESEND_API_KEY` and `EMAIL_FROM` (used for organizer/payment alerts)
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 
-The API verifies that channel `16914` is active and belongs to account `15304` before starting an M-Pesa STK push. Payment status is reconciled with PayHero before the UI confirms payment. Upstash Redis is used for rate limits and temporary payment state. The PayHero endpoint configured here handles M-Pesa STK payments; card payments are not enabled by this integration.
+The API verifies that channel `16914` is active and belongs to account `15304` before starting an M-Pesa STK push. Payment status is reconciled with PayHero before the UI confirms payment. Upstash Redis stores rate limits, pending payment state, and the organizer settlement ledger. The PayHero endpoint configured here handles M-Pesa STK payments; card payments are not enabled by this integration.
+
+### Organizer withdrawals
+
+The Payments view shows an organizer's available balance from PayHero-confirmed ticket payments and accepts withdrawal requests to M-Pesa, a bank account, or an M-Pesa till. New successful ticket settlements are recorded once in Upstash Redis and remain available for later balance calculations. Each request reserves the gross amount and displays the 5% XPERIENZE service fee retained by the platform and the organizer's net payout. Requests are marked `pending_review` and are sent to `PAYMENT_ALERT_EMAIL` for platform processing; the current PayHero API integration does not expose a documented payout endpoint for automatic organizer disbursements. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `PAYMENT_ALERT_EMAIL` for request notifications. Legacy payment records that expired before the ledger was added cannot be reconstructed into the available balance.
 
 Vercel environment variables are attached when a deployment is created. After adding or changing them, redeploy the latest `main` commit so the API functions receive the updated values. The GitHub Pages workflow publishes the static frontend separately.

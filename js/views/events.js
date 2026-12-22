@@ -1,6 +1,6 @@
 import { h, replaceChildren, text } from "../dom.js";
 import { dateLabel, money, number } from "../format.js";
-import { eventLinkKey, eventSales, eventTickets, getData } from "../store.js";
+import { eventLinkKey, eventSales, eventTickets, getData, getProfiles } from "../store.js";
 import { emptyRow } from "./table.js";
 
 const COLUMN_COUNT = 5;
@@ -21,10 +21,22 @@ export function renderEvents() {
   text("event-total", number(data.events.length));
 
   const rows = events.map((event) => h("tr", {},
-    h("td", {},
-      h("a", { class: "cell-main event-link", href: `?event=${encodeURIComponent(eventLinkKey(event))}`, text: event.name }),
-      h("span", { class: "cell-meta", text: event.venue || "" })
-    ),
+    (() => {
+      const host = getProfiles().find((profile) => profile.uid === event.organizerId || profile.ownerId === event.organizerId);
+      return h("td", {},
+        h("div", { class: "event-row-identity" },
+          event.logoUrl ? h("img", { class: "event-row-art", src: event.logoUrl, alt: `${event.name} flyer or logo`, loading: "lazy" }) : "",
+          h("div", {},
+            h("a", { class: "cell-main event-link", href: `?event=${encodeURIComponent(eventLinkKey(event))}`, text: event.name }),
+            h("span", { class: "cell-meta", text: event.venue || "" }),
+            host ? h("button", { class: "link event-host-link", type: "button", dataset: { viewProfile: host.slug || host.uid } },
+              host.avatarUrl || host.logoUrl ? h("img", { src: host.avatarUrl || host.logoUrl, alt: "", loading: "lazy" }) : "",
+              `By ${host.name}`
+            ) : ""
+          )
+        )
+      );
+    })(),
     h("td", {},
       h("span", { class: "cell-main", text: dateLabel(event.date, { day: "numeric", month: "short", year: "numeric" }) }),
       h("span", { class: "cell-meta", text: event.time || "" })
