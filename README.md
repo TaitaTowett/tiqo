@@ -36,6 +36,8 @@ Set these values as private environment variables in Vercel:
 - `PAYHERO_CHANNEL_ID=16914`
 - `SITE_URL=https://xperienze.co.ke`
 - `PAYHERO_CALLBACK_URL=https://xperienze.vercel.app/api/payhero-callback`
+- `PAYMENT_ALERT_EMAIL=xpereienze@gmail.com`
+- `RESEND_API_KEY` and `EMAIL_FROM` (used for organizer/payment alerts)
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 

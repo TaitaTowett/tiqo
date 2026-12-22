@@ -7,6 +7,46 @@ const MAX_AMOUNT_KES = 10000000;
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,150}$/;
 const payments = createStore("tiqo-payhero-payments");
+const DEFAULT_PAYMENT_ALERT_EMAIL = "xpereienze@gmail.com";
+
+function isMerchantWalletInsufficient(message) {
+  const text = String(message || "").toLowerCase();
+  return text.includes("insufficient") && /(balance|fund|wallet|token|merchant)/.test(text);
+}
+
+async function emailMerchantWalletAlert(record, providerMessage) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  const to = process.env.PAYMENT_ALERT_EMAIL || DEFAULT_PAYMENT_ALERT_EMAIL;
+  if (!apiKey || !from) {
+    console.error("PayHero wallet alert email is not configured", { resendKeyConfigured: Boolean(apiKey), senderConfigured: Boolean(from) });
+    return;
+  }
+  const body = [
+    "PayHero could not start a customer payment because the merchant service wallet has insufficient balance.",
+    "",
+    `Event: ${record.eventName}`,
+    `Ticket type: ${record.tierName}`,
+    `Quantity: ${record.quantity}`,
+    `Amount: KES ${record.amount}`,
+    `Checkout request: ${record.requestId}`,
+    `Time: ${record.createdAt}`,
+    `PayHero response: ${String(providerMessage).slice(0, 300)}`,
+    "",
+    "Top up the PayHero service wallet before asking customers to retry."
+  ].join("\n");
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject: "XPERIENZE PayHero service wallet needs a top-up", text: body }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) console.error("PayHero wallet alert email failed", { status: response.status });
+  } catch (error) {
+    console.error("PayHero wallet alert email failed", { name: error?.name || "Error" });
+  }
+}
 
 function eventError(message, status = 400) {
   const error = new Error(message);
@@ -132,9 +172,16 @@ async function handleRequest(request) {
     const result = response.result || {};
     if (!response.ok) {
       record.status = "failed";
-      const providerMessage = typeof result.error_message === "string"
-        ? result.error_message
-        : typeof result.message === "string" ? result.message : "";
+      const providerMessage = [result.error_message, result.error, result.message, result.detail]
+        .find((value) => typeof value === "string" && value.trim()) || "";
+      if (isMerchantWalletInsufficient(providerMessage)) {
+        record.status = "failed";
+        record.providerMessage = providerMessage.slice(0, 300);
+        record.message = "Payments are temporarily unavailable. Please come back in a few minutes.";
+        await payments.setJSON(recordKey, record, { expiresInSeconds: 24 * 60 * 60 });
+        await emailMerchantWalletAlert(record, providerMessage);
+        return jsonResponse({ error: record.message }, 502);
+      }
       const statusMessage = response.status === 401
         ? "PayHero rejected the API credentials."
         : response.status === 403
