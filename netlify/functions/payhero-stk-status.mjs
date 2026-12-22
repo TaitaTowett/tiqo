@@ -11,7 +11,13 @@ async function handleRequest(request) {
     const limit = await checkRateLimit(request, { name: "payhero-stk-status", limit: 60, windowSeconds: 60 });
     if (!limit.allowed) return jsonResponse({ error: "Too many status checks. Try again shortly." }, 429, { "Retry-After": String(limit.retryAfterSeconds) });
   } catch {
-    return jsonResponse({ error: "Payment status is temporarily unavailable." }, 503);
+    const hasRedisConfig = Boolean(
+      (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)
+      && (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN)
+    );
+    return jsonResponse({ error: hasRedisConfig
+      ? "Upstash is configured but unreachable. Check the REST URL/token values and redeploy."
+      : "Upstash is missing in this Vercel deployment. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, then redeploy." }, 503);
   }
 
   const requestId = new URL(request.url).searchParams.get("requestId") || "";
