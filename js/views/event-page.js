@@ -4,6 +4,54 @@ import { eventTickets, getEvent, getTicketTiers } from "../store.js";
 
 let activeEventId = null;
 let checkoutBusy = false;
+let activePaymentRequestId = null;
+
+const wait = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
+async function pollPayHeroStatus(requestId, note, button) {
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    await wait(5000);
+    let response;
+    let result;
+    try {
+      response = await fetch(`/api/payhero-stk-status?requestId=${encodeURIComponent(requestId)}`, { headers: { Accept: "application/json" } });
+      result = await response.json();
+    } catch {
+      note.textContent = "Payment is still being confirmed. Keep this page open and check again shortly.";
+      break;
+    }
+    if (response.status === 404) {
+      activePaymentRequestId = null;
+      note.textContent = "No payment request was recorded. You can safely try again.";
+      button.disabled = false;
+      button.textContent = "Pay with PayHero";
+      return false;
+    }
+    if (!response.ok) {
+      note.textContent = result?.error || "Payment status could not be checked yet.";
+      break;
+    }
+    if (result.status === "succeeded") {
+      note.textContent = "Payment confirmed by PayHero. Your event payment is complete.";
+      activePaymentRequestId = null;
+      button.disabled = false;
+      button.textContent = "Pay with PayHero";
+      return true;
+    }
+    if (result.status === "failed") {
+      note.textContent = result.message || "Payment was not completed. You can try again.";
+      activePaymentRequestId = null;
+      button.disabled = false;
+      button.textContent = "Pay with PayHero";
+      return false;
+    }
+    note.textContent = result.message || "Waiting for PayHero to confirm the M-Pesa payment…";
+  }
+  button.disabled = false;
+  button.textContent = "Check payment status";
+  note.textContent = "Still waiting for confirmation. Use Check payment status to continue checking; don’t start another payment.";
+  return null;
+}
 
 function selectedTier(event) {
   return getTicketTiers(event).find((tier) => tier.id === document.getElementById("ticket-tier").value)
@@ -106,7 +154,7 @@ export function updateRouteLink() {
   }
 }
 
-export function startTicketCheckout() {
+export async function startTicketCheckout() {
   const event = getEvent(activeEventId);
   const quantity = document.getElementById("ticket-quantity");
   const tierSelect = document.getElementById("ticket-tier");
@@ -130,20 +178,48 @@ export function startTicketCheckout() {
     phone.focus();
     return;
   }
-  try {
-    const checkoutUrl = new URL("https://lipwa.link/15219");
-    checkoutUrl.searchParams.set("amount", String(amount));
-    checkoutUrl.searchParams.set("phone", normalizedPhone);
-    checkoutUrl.searchParams.set("reference", `TQ-${event.id.slice(0, 12)}-${tier.id.toUpperCase()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
-    button.disabled = true;
-    button.textContent = "Opening PayHero…";
-    note.textContent = "Opening PayHero checkout.";
+  if (activePaymentRequestId) {
     checkoutBusy = true;
-    window.location.assign(checkoutUrl.toString());
-  } catch (error) {
+    button.disabled = true;
+    button.textContent = "Checking payment…";
+    await pollPayHeroStatus(activePaymentRequestId, note, button);
     checkoutBusy = false;
+    return;
+  }
+
+  activePaymentRequestId = crypto.randomUUID();
+  checkoutBusy = true;
+  button.disabled = true;
+  button.textContent = "Sending M-Pesa prompt…";
+  note.textContent = "Requesting a secure M-Pesa prompt from PayHero…";
+  try {
+    const response = await fetch("/api/payhero-stk-push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        requestId: activePaymentRequestId,
+        eventId: event.id,
+        tierId: tier.id,
+        quantity: count,
+        phone: normalizedPhone
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      activePaymentRequestId = null;
+      note.textContent = result?.error || "PayHero could not start this payment. Please try again.";
+      button.disabled = false;
+      button.textContent = "Pay with PayHero";
+      return;
+    }
+    note.textContent = result.message || "Check your phone and enter your M-Pesa PIN.";
+    button.textContent = "Waiting for payment…";
+    await pollPayHeroStatus(activePaymentRequestId, note, button);
+  } catch (error) {
+    note.textContent = "Could not reach PayHero. Your payment status is unknown; check status before retrying.";
     button.disabled = false;
-    button.textContent = "Pay with PayHero";
-    note.textContent = "Could not open PayHero checkout. Please try again.";
+    button.textContent = "Check payment status";
+  } finally {
+    checkoutBusy = false;
   }
 }
