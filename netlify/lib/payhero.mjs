@@ -11,10 +11,10 @@ export function getPayHeroConfig() {
   const accountId = Number(process.env.PAYHERO_ACCOUNT_ID);
   const siteUrl = process.env.SITE_URL || process.env.URL;
   const callbackUrl = process.env.PAYHERO_CALLBACK_URL;
-  const authorization = rawToken
-    ? (rawToken.startsWith("Basic ") ? rawToken : `Basic ${rawToken}`)
-    : username && password
-      ? `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`
+  const authorization = username && password
+    ? `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`
+    : rawToken
+      ? (rawToken.startsWith("Basic ") ? rawToken : `Basic ${rawToken}`)
       : "";
 
   if (!authorization || !Number.isSafeInteger(channelId) || channelId < 1 || !Number.isSafeInteger(accountId) || accountId < 1 || !siteUrl || !callbackUrl) {
