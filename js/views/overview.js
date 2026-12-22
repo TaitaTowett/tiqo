@@ -6,6 +6,7 @@ import {
   eventSales,
   eventTickets,
   getData,
+  getProfiles,
   eventLinkKey,
   getEvent,
   totalSales,
@@ -17,13 +18,23 @@ const LATEST_SALES_LIMIT = 3;
 
 function eventRow(event) {
   const date = parseDate(event.date);
+  const organizer = getProfiles().find((profile) => profile.uid === event.organizerId || profile.ownerId === event.organizerId);
+  const organizerImage = organizer?.avatarUrl || organizer?.logoUrl;
   return h("article", { class: "row" },
     h("div", { class: "row-date" },
       h("span", { class: "row-day", text: date ? String(date.getDate()) : "–" }),
       h("span", { class: "row-month", text: date ? date.toLocaleDateString("en-KE", { month: "short" }).toUpperCase() : "" })
     ),
     h("div", { class: "row-main" },
-      h("a", { class: "row-title event-link", href: `?event=${encodeURIComponent(eventLinkKey(event))}`, text: event.name }),
+      h("div", { class: "overview-event-identity" },
+        organizerImage
+          ? h("img", { class: "overview-organizer-avatar", src: organizerImage, alt: `${organizer.name} profile`, loading: "lazy" })
+          : organizer ? h("span", { class: "overview-organizer-avatar overview-organizer-placeholder", text: initials(organizer.name) }) : "",
+        h("div", {},
+          h("a", { class: "row-title event-link", href: `?event=${encodeURIComponent(eventLinkKey(event))}`, text: event.name }),
+          organizer ? h("button", { class: "link overview-organizer-link", type: "button", dataset: { viewProfile: organizer.slug || organizer.uid }, text: organizer.name }) : ""
+        )
+      ),
       h("span", { class: "row-meta", text: [event.venue, event.time].filter(Boolean).join(" · ") })
     ),
     h("div", { class: "row-end" },

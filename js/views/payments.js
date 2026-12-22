@@ -7,6 +7,7 @@ import { paymentApiBaseUrl } from "../../firebase-config.js";
 
 const WITHDRAWAL_API = `${paymentApiBaseUrl.replace(/\/+$/, "")}/api/organizer-withdrawal`;
 const PAYMENT_READY_API = `${paymentApiBaseUrl.replace(/\/+$/, "")}/api/payhero-ready`;
+let withdrawalRefreshTimer = null;
 
 export async function checkPayHeroReadiness() {
   const button = document.querySelector('[data-pos-action="mpesa"]');
@@ -121,6 +122,7 @@ function renderWithdrawalPanel() {
       h("strong", { class: "withdrawal-balance", id: "withdrawal-balance", text: "KES —" })
     ),
     h("p", { class: "lead", text: "Choose M-Pesa, bank, or till details for your payout. XPERIENZE retains a 5% service fee. Payouts are sent after the platform processes the request." }),
+    h("p", { class: "note", text: "Your available balance refreshes automatically while this page is open." }),
     h("form", { class: "withdrawal-form", id: "withdrawal-form" },
       h("label", { class: "field" }, "Amount to withdraw (KES)", amount),
       h("fieldset", { class: "withdrawal-channel-field" }, h("legend", { text: "Choose a payout channel" }), channelChoices, channel),
@@ -218,6 +220,11 @@ function renderWithdrawalPanel() {
     if (event.target.closest("[data-withdraw-signin]")) requireOrganizer(() => loadWithdrawalWallet());
   });
   void loadWithdrawalWallet();
+  if (withdrawalRefreshTimer) window.clearInterval(withdrawalRefreshTimer);
+  withdrawalRefreshTimer = window.setInterval(() => {
+    const panel = document.getElementById("withdrawal-panel");
+    if (!document.hidden && panel?.closest(".page.active")) void loadWithdrawalWallet();
+  }, 15000);
 }
 
 async function loadWithdrawalWallet() {
