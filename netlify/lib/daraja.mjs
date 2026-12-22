@@ -18,6 +18,7 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://xperienze.co.ke",
   "https://www.xperienze.co.ke",
+  "https://xperienze.vercel.app",
   "https://taitatowett.github.io"
 ];
 

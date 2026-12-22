@@ -26,7 +26,7 @@ The rules make event details public and restrict event writes to signed-in users
 
 ### PayHero M-Pesa checkout
 
-GitHub Pages serves the static frontend; it cannot run server-side payment code. The Vercel project at `https://tiqo-api.vercel.app` serves the routes in `api/`. The frontend calls that API origin from `paymentApiBaseUrl` in `firebase-config.js`. PayHero credentials must stay in Vercel project environment variables and must never be added to browser code or Git.
+GitHub Pages serves the static frontend; it cannot run server-side payment code. The Vercel project at `https://xperienze.vercel.app` serves the routes in `api/`. The frontend calls that API origin from `paymentApiBaseUrl` in `firebase-config.js`. PayHero credentials must stay in the `xperienze` Vercel project environment variables and must never be added to browser code or Git.
 
 Set these values as private environment variables in Vercel:
 
@@ -35,7 +35,7 @@ Set these values as private environment variables in Vercel:
 - `PAYHERO_ACCOUNT_ID=15304`
 - `PAYHERO_CHANNEL_ID=16914`
 - `SITE_URL=https://xperienze.co.ke`
-- `PAYHERO_CALLBACK_URL=https://tiqo-api.vercel.app/api/payhero-callback`
+- `PAYHERO_CALLBACK_URL=https://xperienze.vercel.app/api/payhero-callback`
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 
