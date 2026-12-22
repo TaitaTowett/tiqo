@@ -11,7 +11,7 @@ import {
   replaceEvent,
   persist
 } from "./store.js";
-import { createCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer, updateCloudEvent } from "./auth.js";
+import { createCloudEvent, getCloudEvent, getVerifiedOrganizer, isCloudReady, requireOrganizer, updateCloudEvent } from "./auth.js";
 import { setView } from "./router.js";
 import { toast } from "./ui.js";
 import { renderAll, setActiveView } from "./views/index.js";
@@ -310,36 +310,44 @@ export function initForms() {
 }
 
 export function editEventFromId(eventId) {
-  requireOrganizer(() => {
-    const item = getEvent(eventId);
-    const organizer = getVerifiedOrganizer();
-    if (!item) { toast("This event could not be found. Refresh the Events list and try again."); return; }
-    if (item.organizerId !== organizer?.uid) {
-      toast(`This event belongs to another Google account. Sign in with the account that created it${organizer?.email ? ` (currently ${organizer.email})` : ""}.`);
-      return;
+  requireOrganizer(async () => {
+    try {
+      // Check canonical Firestore data instead of a possibly stale browser copy.
+      const item = await getCloudEvent(eventId);
+      const organizer = getVerifiedOrganizer();
+      if (item.organizerId !== organizer?.uid) {
+        toast(`This event’s Firestore owner does not match the signed-in Google account${organizer?.email ? ` (${organizer.email})` : ""}.`);
+        return;
+      }
+      if (!replaceEvent(item.id, item)) addEvent(item);
+      editingEventId = item.id;
+      const form = document.getElementById("event-form");
+      form.reset();
+      form.elements.namedItem("name").value = item.name || "";
+      form.elements.namedItem("description").value = item.description || "";
+      form.elements.namedItem("category").value = item.category || "Other";
+      form.elements.namedItem("date").value = item.date || "";
+      form.elements.namedItem("time").value = item.time || "09:00";
+      form.elements.namedItem("venue").value = item.venue || "";
+      form.elements.namedItem("regularPrice").value = item.price || "";
+      form.elements.namedItem("ticketsSold").value = item.ticketsSold || 0;
+      form.elements.namedItem("initialSales").value = item.initialSales || 0;
+      const tiers = item.ticketTiers || [{ id: "regular", price: item.price, capacity: item.capacity }];
+      for (const tier of ["regular", "vip", "vvip"]) {
+        const configured = tiers.find((value) => value.id === tier);
+        const price = form.elements.namedItem(`${tier}Price`);
+        const capacity = form.elements.namedItem(`${tier}Capacity`);
+        if (price) price.value = configured?.price ?? "";
+        if (capacity) capacity.value = configured?.capacity ?? "";
+      }
+      document.getElementById("event-form-status").textContent = item.logoUrl ? "Current logo is saved. Choose another JPEG or PNG to replace it." : "";
+      document.querySelector("#event-form button[type='submit']").textContent = "Save changes";
+      openDialog("event-dialog");
+    } catch (error) {
+      console.warn("Could not open event for editing", error);
+      toast(error?.code === "permission-denied"
+        ? "Firestore did not allow this event to be read. Confirm public event reads are enabled in the deployed rules."
+        : error?.message || "Could not load this event for editing. Please try again.");
     }
-    editingEventId = item.id;
-    const form = document.getElementById("event-form");
-    form.reset();
-    form.elements.namedItem("name").value = item.name || "";
-    form.elements.namedItem("description").value = item.description || "";
-    form.elements.namedItem("category").value = item.category || "Other";
-    form.elements.namedItem("date").value = item.date || "";
-    form.elements.namedItem("time").value = item.time || "09:00";
-    form.elements.namedItem("venue").value = item.venue || "";
-    form.elements.namedItem("regularPrice").value = item.price || "";
-    form.elements.namedItem("ticketsSold").value = item.ticketsSold || 0;
-    form.elements.namedItem("initialSales").value = item.initialSales || 0;
-    const tiers = item.ticketTiers || [{ id: "regular", price: item.price, capacity: item.capacity }];
-    for (const tier of ["regular", "vip", "vvip"]) {
-      const configured = tiers.find((value) => value.id === tier);
-      const price = form.elements.namedItem(`${tier}Price`);
-      const capacity = form.elements.namedItem(`${tier}Capacity`);
-      if (price) price.value = configured?.price ?? "";
-      if (capacity) capacity.value = configured?.capacity ?? "";
-    }
-    document.getElementById("event-form-status").textContent = item.logoUrl ? "Current logo is saved. Choose another JPEG or PNG to replace it." : "";
-    document.querySelector("#event-form button[type='submit']").textContent = "Save changes";
-    openDialog("event-dialog");
   });
 }

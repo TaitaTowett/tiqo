@@ -125,6 +125,13 @@ export async function createCloudEvent(entry) {
   return eventRef.id;
 }
 
+export async function getCloudEvent(eventId) {
+  if (!firestore || !dbApi) throw new Error("The event database is still connecting. Try again in a moment.");
+  const snapshot = await dbApi.getDoc(dbApi.doc(firestore, "events", eventId));
+  if (!snapshot.exists()) throw new Error("This event could not be found in Firestore. Refresh the Events list and try again.");
+  return { id: snapshot.id, ...snapshot.data() };
+}
+
 export async function updateCloudEvent(eventId, entry) {
   if (!firestore || !dbApi || !verifiedOrganizer) throw new Error("Sign in with Google as the event organizer to edit this event.");
   const ref = dbApi.doc(firestore, "events", eventId);
