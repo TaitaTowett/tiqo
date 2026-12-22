@@ -9,7 +9,7 @@ Xperienze is an event ticketing dashboard for conferences, festivals, sports, cl
 
 ## Preview
 
-The dashboard includes event management, attendee ticket counts, and a public event page with Google Maps directions. Public event names open ticket pages. Ticket checkout uses the Daraja sandbox flow when a separate HTTPS API is configured; sandbox requests do not represent real payments or issue production tickets.
+The dashboard includes event management, attendee ticket counts, and public event pages with Google Maps directions. Public event names open ticket pages. The static website is published to GitHub Pages; payment API routes run separately on Vercel.
 
 The GitHub Pages workflow publishes the static site from `main` or `master`. The `CNAME` file sets the custom domain for GitHub Pages. In HostAfrica DNS, point the apex domain to GitHub Pages using the current A and AAAA records GitHub documents, then add `www` as a CNAME to `taitatowett.github.io`. GitHub Pages must also have the custom domain enabled for the repository and HTTPS enabled after DNS verification.
 
@@ -24,19 +24,19 @@ The GitHub Pages workflow publishes the static site from `main` or `master`. The
 
 The rules make event details public and restrict event writes to signed-in users with a verified Google email or Firebase-verified phone. Keep attendee details and payment data out of public event documents.
 
-### Daraja sandbox checkout
+### PayHero M-Pesa checkout
 
-The public site is deployed to GitHub Pages, which cannot run serverless functions. The API functions in `api/` are deployed to Vercel at `https://tiqo-api.vercel.app`, and `paymentApiBaseUrl` in `firebase-config.js` points there. The frontend permits Vercel origins in its Content Security Policy and the API allows the Xperienze custom domain and GitHub Pages origin by default.
+GitHub Pages serves the static frontend; it cannot run server-side payment code. The Vercel project at `https://tiqo-api.vercel.app` serves the routes in `api/`. The frontend calls that API origin from `paymentApiBaseUrl` in `firebase-config.js`. PayHero credentials must stay in Vercel project environment variables and must never be added to browser code or Git.
 
-Set these values as private environment variables on the API host. Do not put Daraja secrets in browser code, `firebase-config.js`, or Git:
+Set these values as private environment variables in Vercel:
 
-- `DARAJA_ENV=sandbox`
-- `DARAJA_CONSUMER_KEY`
-- `DARAJA_CONSUMER_SECRET`
-- `DARAJA_PASSKEY`
-- `DARAJA_TEST_MSISDN`
+- `PAYHERO_USERNAME`
+- `PAYHERO_PASSWORD`
+- `PAYHERO_ACCOUNT_ID=15304`
+- `PAYHERO_CHANNEL_ID=16914`
+- `SITE_URL=https://xperienze.co.ke`
+- `PAYHERO_CALLBACK_URL=https://tiqo-api.vercel.app/api/payhero-callback`
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
-- `SITE_URL` (the public HTTPS URL of the API, used for the Daraja callback)
 
-The sandbox shortcode defaults to `174379`. The test phone must be configured privately in `DARAJA_TEST_MSISDN`; it is never shown to checkout users. The sandbox checkout requires an Upstash Redis store for rate limits and payment status. It is for simulated test payments only; do not use it for real customer payments or treat it as ticket issuance.
+The API verifies that channel `16914` is active and belongs to account `15304` before starting an M-Pesa STK push. Payment status is reconciled with PayHero before the UI confirms payment. Upstash Redis is used for rate limits and temporary payment state. The PayHero endpoint configured here handles M-Pesa STK payments; card payments are not enabled by this integration.

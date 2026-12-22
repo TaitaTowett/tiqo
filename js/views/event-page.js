@@ -1,6 +1,9 @@
 import { text } from "../dom.js";
 import { dateLabel, money } from "../format.js";
 import { eventTickets, getEvent, getTicketTiers } from "../store.js";
+import { paymentApiBaseUrl } from "../../firebase-config.js";
+
+const PAYMENT_API = paymentApiBaseUrl.replace(/\/+$/, "");
 
 let activeEventId = null;
 let checkoutBusy = false;
@@ -14,7 +17,7 @@ async function pollPayHeroStatus(requestId, note, button) {
     let response;
     let result;
     try {
-      response = await fetch(`/api/payhero-stk-status?requestId=${encodeURIComponent(requestId)}`, { headers: { Accept: "application/json" } });
+      response = await fetch(`${PAYMENT_API}/api/payhero-stk-status?requestId=${encodeURIComponent(requestId)}`, { headers: { Accept: "application/json" } });
       result = await response.json();
     } catch {
       note.textContent = "Payment is still being confirmed. Keep this page open and check again shortly.";
@@ -193,7 +196,7 @@ export async function startTicketCheckout() {
   button.textContent = "Sending M-Pesa prompt…";
   note.textContent = "Requesting a secure M-Pesa prompt from PayHero…";
   try {
-    const response = await fetch("/api/payhero-stk-push", {
+    const response = await fetch(`${PAYMENT_API}/api/payhero-stk-push`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({

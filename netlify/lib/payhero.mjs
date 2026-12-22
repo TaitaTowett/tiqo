@@ -10,22 +10,27 @@ export function getPayHeroConfig() {
   const channelId = Number(process.env.PAYHERO_CHANNEL_ID);
   const accountId = Number(process.env.PAYHERO_ACCOUNT_ID);
   const siteUrl = process.env.SITE_URL || process.env.URL;
+  const callbackUrl = process.env.PAYHERO_CALLBACK_URL;
   const authorization = rawToken
     ? (rawToken.startsWith("Basic ") ? rawToken : `Basic ${rawToken}`)
     : username && password
       ? `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`
       : "";
 
-  if (!authorization || !Number.isSafeInteger(channelId) || channelId < 1 || !Number.isSafeInteger(accountId) || accountId < 1 || !siteUrl) {
-    throw new Error("PayHero is not configured. Set PAYHERO_BASIC_AUTH or PAYHERO_USERNAME and PAYHERO_PASSWORD, plus PAYHERO_ACCOUNT_ID, PAYHERO_CHANNEL_ID, and SITE_URL in the server environment.");
+  if (!authorization || !Number.isSafeInteger(channelId) || channelId < 1 || !Number.isSafeInteger(accountId) || accountId < 1 || !siteUrl || !callbackUrl) {
+    throw new Error("PayHero is not configured. Set credentials, PAYHERO_ACCOUNT_ID, PAYHERO_CHANNEL_ID, SITE_URL, and PAYHERO_CALLBACK_URL in the Vercel environment.");
   }
   const site = new URL(siteUrl);
   if (site.protocol !== "https:") throw new Error("PayHero requires a public HTTPS site URL for payment callbacks.");
+  const callback = new URL(callbackUrl);
+  if (callback.protocol !== "https:" || !callback.pathname.endsWith("/api/payhero-callback")) {
+    throw new Error("PAYHERO_CALLBACK_URL must be an HTTPS URL ending in /api/payhero-callback.");
+  }
   return {
     authorization,
     channelId,
     accountId,
-    callbackUrl: new URL("/api/payhero-callback", site).toString()
+    callbackUrl: callback.toString()
   };
 }
 
